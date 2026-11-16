@@ -1,0 +1,109 @@
+# =============================================================================
+# Mwizerwa AI — Root .gitignore (Mobile React Native/Expo + FastAPI Backend)
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1. Secrets, Environment Variables & Cryptographic Material (NEVER COMMIT)
+# -----------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+*.gpg
+secrets/
+
+# -----------------------------------------------------------------------------
+# 2. Node.js, React Native & Expo (mobile/)
+# -----------------------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Expo & Metro Bundler
+.expo/
+.expo-shared/
+dist/
+web-build/
+.metro-health-check*
+metro-cache/
+expo-env.d.ts
+
+# Native Prebuild & Mobile Build Outputs
+mobile/android/
+mobile/ios/
+*.apk
+*.aab
+*.ipa
+*.hprof
+*.jsbundle
+
+# -----------------------------------------------------------------------------
+# 3. Python & FastAPI Backend (backend/)
+# -----------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing & Type Checking Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# -----------------------------------------------------------------------------
+# 4. Local Databases, Encrypted Blobs & Temporary Exports
+# -----------------------------------------------------------------------------
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.enc
+*.dump
+tmp/
+temp/
+
+# -----------------------------------------------------------------------------
+# 5. Operating System & IDE Files
+# -----------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~

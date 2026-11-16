@@ -1,0 +1,40 @@
+# =============================================================================
+# Mwizerwa AI — Mobile (.gitignore)
+# =============================================================================
+
+node_modules/
+.expo/
+.expo-shared/
+dist/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+
+# Native build directories & release binaries
+android/
+ios/
+*.apk
+*.aab
+*.ipa
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+
+# Environment & local databases/encrypted audio
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.enc
+
+# Logs & OS files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db

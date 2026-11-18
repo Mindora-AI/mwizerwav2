@@ -1,32 +1,26 @@
 /**
- * Wellness Exercises — breathing, grounding, quotes, phrases.
- * Therapists live under Community / Directory, not as the primary Wellness content.
+ * Wellness Exercises — guided catalog with step-by-step player.
  */
 
-import { useEffect, useState, type JSX } from 'react';
-import {
-  Linking,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useEffect, useMemo, useState, type JSX } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   KINYARWANDA_PHRASE_LIBRARY,
   searchPhraseLibrary,
   type EmotionalCategory,
 } from '../../src/features/resources/kinyarwandaPhraseLibrary.ts';
+import { GuidedExercisePlayer } from '../../src/features/wellness-exercises/GuidedExercisePlayer.tsx';
 import {
-  GROUNDING_54321_STEPS,
-  GUIDED_BREATHING_SEQUENCE,
-  OFFLINE_MOTIVATIONAL_QUOTES,
-} from '../../src/features/wellness-exercises/offlineWellnessService.ts';
+  exerciseIdForConversationSection,
+  getGuidedExerciseById,
+  GUIDED_EXERCISE_CATALOG,
+  type GuidedExerciseDefinition,
+} from '../../src/features/wellness-exercises/guidedExerciseCatalog.ts';
+import { OFFLINE_MOTIVATIONAL_QUOTES } from '../../src/features/wellness-exercises/offlineWellnessService.ts';
 import { formatLocalizedDate } from '../../src/localization/index.ts';
 import {
   Emergency114ConfirmationModal,
-  GlassFocalCard,
-  NavyFeatureCard,
   NonClinicalBanner,
   OutlinedEditorialCard,
   PrimaryButton,
@@ -34,7 +28,7 @@ import {
   SearchInputField,
   WarmSurfaceCard,
 } from '../../src/shared/components/DesignSystem.tsx';
-import { AppIcon, type MwizerwaIconName } from '../../src/shared/components/IconSystem.tsx';
+import { AppIcon } from '../../src/shared/components/IconSystem.tsx';
 import { useAppStore } from '../../src/shared/hooks/useAppStore.ts';
 import {
   BORDER_RADIUS,
@@ -44,23 +38,7 @@ import {
   TYPOGRAPHY_SCALE,
 } from '../../src/shared/theme/tokens.ts';
 
-type ActiveResourceSection =
-  | 'hub'
-  | 'breathing'
-  | 'grounding'
-  | 'quotes'
-  | 'phrases'
-  | 'therapists';
-
-function isResourceSection(value: string | undefined): value is Exclude<ActiveResourceSection, 'hub'> {
-  return (
-    value === 'breathing' ||
-    value === 'grounding' ||
-    value === 'quotes' ||
-    value === 'phrases' ||
-    value === 'therapists'
-  );
-}
+type LibraryTab = 'hub' | 'quotes' | 'phrases' | 'therapists';
 
 const PHRASE_CATEGORIES: readonly ('all' | EmotionalCategory)[] = [
   'all',
@@ -87,67 +65,97 @@ const RWANDA_DISTRICTS: readonly string[] = [
   'Karongi',
 ];
 
+const PRIMARY_IDS = new Set([
+  'grounding-54321',
+  'box-breathing',
+  'breathing-478',
+  'belly-breathing',
+  'physiological-sigh',
+  'pmr-short',
+]);
+
+const QUICK_IDS = new Set(['grounding-333', 'feet-on-floor']);
+
+function resolveInitialExerciseId(
+  section: string | undefined,
+  exercise: string | undefined,
+): string | null {
+  if (exercise && getGuidedExerciseById(exercise)) {
+    return exercise;
+  }
+  if (section === 'breathing' || section === 'grounding' || section === 'phrases') {
+    if (section === 'phrases') {
+      return null;
+    }
+    return exerciseIdForConversationSection(section);
+  }
+  return null;
+}
+
 export default function ResourcesAndDirectoryScreen(): JSX.Element {
   const router = useRouter();
-  const params = useLocalSearchParams<{ section?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    section?: string | string[];
+    exercise?: string | string[];
+  }>();
   const { state, dict, store } = useAppStore();
   const lang = state.language;
+
   const requestedSection = Array.isArray(params.section) ? params.section[0] : params.section;
+  const requestedExercise = Array.isArray(params.exercise) ? params.exercise[0] : params.exercise;
 
-  const [activeTab, setActiveTab] = useState<ActiveResourceSection>(
-    isResourceSection(requestedSection) ? requestedSection : 'hub',
-  );
-
-  useEffect(() => {
-    if (isResourceSection(requestedSection)) {
-      setActiveTab(requestedSection);
+  const [libraryTab, setLibraryTab] = useState<LibraryTab>(() => {
+    if (requestedSection === 'quotes') {
+      return 'quotes';
     }
-  }, [requestedSection]);
-
-  const [emergencyModalVisible, setEmergencyModalVisible] = useState<boolean>(false);
-  const [breathingActive, setBreathingActive] = useState<boolean>(false);
-  const [breathingPhaseIndex, setBreathingPhaseIndex] = useState<number>(0);
-  const [phaseSecondsLeft, setPhaseSecondsLeft] = useState<number>(
-    GUIDED_BREATHING_SEQUENCE[0]?.durationSeconds ?? 4,
+    if (requestedSection === 'phrases') {
+      return 'phrases';
+    }
+    if (requestedSection === 'therapists') {
+      return 'therapists';
+    }
+    return 'hub';
+  });
+  const [activeExerciseId, setActiveExerciseId] = useState<string | null>(() =>
+    resolveInitialExerciseId(requestedSection, requestedExercise),
   );
-  const [completedCycles, setCompletedCycles] = useState<number>(0);
-  const targetCycles = 6;
-  const [groundingStepIndex, setGroundingStepIndex] = useState<number>(0);
-  const [groundingCompleted, setGroundingCompleted] = useState<boolean>(false);
-  const [phraseQuery, setPhraseQuery] = useState<string>('');
+  const [voiceGuidance, setVoiceGuidance] = useState(false);
+  const [emergencyModalVisible, setEmergencyModalVisible] = useState(false);
+  const [phraseQuery, setPhraseQuery] = useState('');
   const [phraseCategory, setPhraseCategory] = useState<'all' | EmotionalCategory>('all');
-  const [selectedDistrict, setSelectedDistrict] = useState<string>('all');
+  const [selectedDistrict, setSelectedDistrict] = useState('all');
 
   useEffect(() => {
-    if (!breathingActive) {
+    if (requestedSection === 'quotes') {
+      setLibraryTab('quotes');
+      setActiveExerciseId(null);
       return;
     }
-    const timer = setInterval(() => {
-      setPhaseSecondsLeft((prev) => {
-        if (prev > 1) {
-          return prev - 1;
-        }
-        const nextPhaseIdx = (breathingPhaseIndex + 1) % GUIDED_BREATHING_SEQUENCE.length;
-        setBreathingPhaseIndex(nextPhaseIdx);
-        if (nextPhaseIdx === 0) {
-          setCompletedCycles((c) => {
-            const nextCycle = c + 1;
-            if (nextCycle >= targetCycles) {
-              setBreathingActive(false);
-            }
-            return nextCycle;
-          });
-        }
-        return GUIDED_BREATHING_SEQUENCE[nextPhaseIdx]?.durationSeconds ?? 4;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [breathingActive, breathingPhaseIndex]);
+    if (requestedSection === 'phrases') {
+      setLibraryTab('phrases');
+      setActiveExerciseId(null);
+      return;
+    }
+    if (requestedSection === 'therapists') {
+      setLibraryTab('therapists');
+      setActiveExerciseId(null);
+      return;
+    }
+    const nextId = resolveInitialExerciseId(requestedSection, requestedExercise);
+    if (nextId) {
+      setLibraryTab('hub');
+      setActiveExerciseId(nextId);
+    }
+  }, [requestedExercise, requestedSection]);
 
-  const currentBreathingStep =
-    GUIDED_BREATHING_SEQUENCE[breathingPhaseIndex] ?? GUIDED_BREATHING_SEQUENCE[0];
-  const currentGroundingStep =
-    GROUNDING_54321_STEPS[groundingStepIndex] ?? GROUNDING_54321_STEPS[0];
+  const activeExercise = useMemo(
+    () => getGuidedExerciseById(activeExerciseId ?? undefined),
+    [activeExerciseId],
+  );
+
+  const primaryExercises = GUIDED_EXERCISE_CATALOG.filter((item) => PRIMARY_IDS.has(item.id));
+  const quickExercises = GUIDED_EXERCISE_CATALOG.filter((item) => QUICK_IDS.has(item.id));
+
   const matchingPhrases = searchPhraseLibrary({
     query: phraseQuery,
     category: phraseCategory === 'all' ? undefined : phraseCategory,
@@ -157,44 +165,20 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
   });
   const isStaleVerification = store.therapistDirectory.isVerificationStale();
 
-  const orbScaleDiameter =
-    currentBreathingStep.phase === 'inhale'
-      ? 164
-      : currentBreathingStep.phase === 'hold'
-        ? 176
-        : 128;
+  const categoryLabel = (exercise: GuidedExerciseDefinition): string => {
+    if (exercise.category === 'breathing') {
+      return dict.resources.categoryBreathing;
+    }
+    if (exercise.category === 'body') {
+      return dict.resources.categoryBody;
+    }
+    return dict.resources.categoryGrounding;
+  };
 
-  const exerciseCards: ReadonlyArray<{
-    readonly id: Exclude<ActiveResourceSection, 'hub' | 'therapists'>;
-    readonly icon: MwizerwaIconName;
-    readonly title: string;
-    readonly body: string;
-  }> = [
-    {
-      id: 'breathing',
-      icon: 'wind',
-      title: dict.resources.breathingTab,
-      body: dict.resources.breathingCardBody,
-    },
-    {
-      id: 'grounding',
-      icon: 'sparkles',
-      title: dict.resources.groundingTab,
-      body: dict.resources.groundingCardBody,
-    },
-    {
-      id: 'quotes',
-      icon: 'book-open',
-      title: dict.resources.quotesTab,
-      body: dict.resources.quotesCardBody,
-    },
-    {
-      id: 'phrases',
-      icon: 'message',
-      title: dict.resources.phraseLibraryTab,
-      body: dict.resources.phrasesCardBody,
-    },
-  ];
+  const openExercise = (id: string): void => {
+    setLibraryTab('hub');
+    setActiveExerciseId(id);
+  };
 
   return (
     <ScreenContainer
@@ -205,204 +189,131 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
       onPressEmergency114={() => setEmergencyModalVisible(true)}
       offlineBadgeLabel={dict.common.offlineReadyBadge}
     >
-      {activeTab !== 'hub' ? (
-        <View style={styles.backRow}>
-          <PrimaryButton
-            label={dict.common.back}
-            icon="chevron-left"
-            compact
-            variant="warm"
-            onPress={() => setActiveTab(activeTab === 'therapists' ? 'hub' : 'hub')}
-          />
-        </View>
+      {activeExercise ? (
+        <GuidedExercisePlayer
+          exercise={activeExercise}
+          language={lang}
+          voiceEnabled={voiceGuidance}
+          onToggleVoice={() => {
+            if (voiceGuidance) {
+              store.textToSpeech.stop();
+            }
+            setVoiceGuidance((prev) => !prev);
+          }}
+          onSpeak={(text) => {
+            void store.textToSpeech.speak(text, lang);
+          }}
+          onStopSpeak={() => store.textToSpeech.stop()}
+          onClose={() => {
+            store.textToSpeech.stop();
+            setActiveExerciseId(null);
+          }}
+          copy={{
+            start: dict.resources.playerStart,
+            pause: dict.resources.playerPause,
+            resume: dict.resources.playerResume,
+            next: dict.resources.playerNext,
+            back: dict.common.back,
+            done: dict.resources.playerDone,
+            startAgain: dict.resources.playerStartAgain,
+            voiceOn: dict.resources.playerVoiceOn,
+            voiceOff: dict.resources.playerVoiceOff,
+            stepOf: dict.resources.playerStepOf,
+            completed: dict.resources.playerCompleted,
+          }}
+        />
       ) : null}
 
-      {activeTab === 'hub' ? (
+      {!activeExercise && libraryTab === 'hub' ? (
         <View style={styles.hubStack}>
           <View style={styles.exerciseGrid}>
-            {exerciseCards.map((card) => (
+            {primaryExercises.map((exercise) => (
               <Pressable
-                key={card.id}
+                key={exercise.id}
                 accessibilityRole="button"
-                onPress={() => setActiveTab(card.id)}
+                onPress={() => openExercise(exercise.id)}
                 style={styles.exerciseCard}
               >
                 <View style={styles.exerciseIconOrb}>
-                  <AppIcon name={card.icon} size={20} color={BRAND_PALETTE.deepNavy} />
+                  <AppIcon name={exercise.icon} size={20} color={BRAND_PALETTE.deepNavy} />
                 </View>
-                <Text style={styles.exerciseCardTitle}>{card.title}</Text>
+                <Text style={styles.exerciseMeta}>
+                  {categoryLabel(exercise)} · {exercise.durationMinutes} min
+                </Text>
+                <Text style={styles.exerciseCardTitle}>{exercise.title[lang]}</Text>
                 <Text style={styles.exerciseCardBody} numberOfLines={3}>
-                  {card.body}
+                  {exercise.description[lang]}
                 </Text>
               </Pressable>
             ))}
           </View>
 
+          <Text style={styles.sectionHeading}>{dict.resources.quickExtras}</Text>
+          <View style={styles.quickRow}>
+            {quickExercises.map((exercise) => (
+              <Pressable
+                key={exercise.id}
+                accessibilityRole="button"
+                onPress={() => openExercise(exercise.id)}
+                style={styles.quickCard}
+              >
+                <Text style={styles.quickTitle}>{exercise.title[lang]}</Text>
+                <Text style={styles.quickBody} numberOfLines={2}>
+                  {exercise.description[lang]}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <View style={styles.libraryRow}>
+            <PrimaryButton
+              label={dict.resources.openQuotes}
+              icon="book-open"
+              compact
+              variant="warm"
+              onPress={() => setLibraryTab('quotes')}
+            />
+            <PrimaryButton
+              label={dict.resources.openPhrases}
+              icon="message"
+              compact
+              variant="outline"
+              onPress={() => setLibraryTab('phrases')}
+            />
+          </View>
+
           <WarmSurfaceCard>
-            <Text style={styles.sectionOverline}>{dict.navigation.therapists}</Text>
+            <Text style={styles.supportOverline}>{dict.navigation.therapists}</Text>
             <Text style={styles.hubSupportText}>{dict.resources.directContactNotice}</Text>
             <PrimaryButton
               label={dict.navigation.therapists}
               icon="user-round"
               compact
               variant="outline"
-              onPress={() => setActiveTab('therapists')}
+              onPress={() => setLibraryTab('therapists')}
             />
           </WarmSurfaceCard>
         </View>
       ) : null}
 
-      {activeTab === 'breathing' ? (
-        <NavyFeatureCard>
-          <View style={styles.breathingTopRow}>
-            <Text style={styles.breathingOverline}>{dict.resources.breathingTab}</Text>
-            <Text style={styles.cycleBadge}>
-              {Math.min(completedCycles + 1, targetCycles)} / {targetCycles}
-            </Text>
-          </View>
-
-          <View style={styles.breathingStage}>
-            <View style={styles.outerBreathingHalo} />
-            <View
-              style={[
-                styles.innerBreathingOrb,
-                {
-                  width: orbScaleDiameter,
-                  height: orbScaleDiameter,
-                  borderRadius: orbScaleDiameter / 2,
-                },
-              ]}
-            >
-              <Text style={styles.phaseTimerNumber}>{phaseSecondsLeft}s</Text>
-              <Text style={styles.phaseTitleLabel}>
-                {currentBreathingStep.phase.toUpperCase()}
-              </Text>
-            </View>
-          </View>
-
-          <Text accessibilityLiveRegion="polite" style={styles.breathingInstructionText}>
-            {currentBreathingStep.instruction[lang]}
-          </Text>
-
-          {completedCycles >= targetCycles ? (
-            <View style={styles.completionBox}>
-              <Text style={styles.completionText}>{dict.resources.breathingCardBody}</Text>
-            </View>
-          ) : null}
-
-          <View style={styles.breathingControlsRow}>
-            <PrimaryButton
-              label={breathingActive ? dict.resources.pauseSession : dict.resources.startBreathing}
-              icon={breathingActive ? 'pause' : 'play'}
-              variant="sage"
-              onPress={() => {
-                if (completedCycles >= targetCycles) {
-                  setCompletedCycles(0);
-                }
-                setBreathingActive(!breathingActive);
-              }}
-            />
-            <PrimaryButton
-              label={dict.resources.reset}
-              compact
-              variant="warm"
-              onPress={() => {
-                setBreathingActive(false);
-                setBreathingPhaseIndex(0);
-                setPhaseSecondsLeft(GUIDED_BREATHING_SEQUENCE[0]?.durationSeconds ?? 4);
-                setCompletedCycles(0);
-              }}
-            />
-          </View>
-        </NavyFeatureCard>
+      {!activeExercise && libraryTab !== 'hub' ? (
+        <View style={styles.backRow}>
+          <PrimaryButton
+            label={dict.common.back}
+            icon="chevron-left"
+            compact
+            variant="warm"
+            onPress={() => setLibraryTab('hub')}
+          />
+        </View>
       ) : null}
 
-      {activeTab === 'grounding' ? (
-        <GlassFocalCard>
-          <View style={styles.groundingHeaderRow}>
-            <Text style={styles.sectionOverline}>{dict.resources.groundingTab}</Text>
-            <Text style={styles.groundingStepCounter}>
-              {groundingStepIndex + 1} / {GROUNDING_54321_STEPS.length}
-            </Text>
-          </View>
-
-          <View style={styles.groundingProgressTrack}>
-            {GROUNDING_54321_STEPS.map((st, idx) => (
-              <View
-                key={String(st.count)}
-                style={[
-                  styles.groundingProgressSegment,
-                  idx <= groundingStepIndex || groundingCompleted
-                    ? styles.groundingProgressSegmentFilled
-                    : null,
-                ]}
-              />
-            ))}
-          </View>
-
-          {groundingCompleted ? (
-            <View style={styles.groundingCompletedCard}>
-              <View style={styles.groundingCountCircle}>
-                <AppIcon name="check" size={26} color={BRAND_PALETTE.warmBeige} />
-              </View>
-              <Text style={styles.groundingPromptText}>{dict.resources.groundingCardBody}</Text>
-              <PrimaryButton
-                label={dict.resources.startAgain}
-                variant="navy"
-                onPress={() => {
-                  setGroundingStepIndex(0);
-                  setGroundingCompleted(false);
-                }}
-              />
-            </View>
-          ) : (
-            <View style={styles.groundingCompletedCard}>
-              <View style={styles.groundingCountCircle}>
-                <Text style={styles.groundingCountNumber}>{currentGroundingStep.count}</Text>
-              </View>
-              <Text style={styles.groundingSenseTag}>
-                {currentGroundingStep.senseKey.toUpperCase()}
-              </Text>
-              <Text style={styles.groundingPromptText}>{currentGroundingStep.prompt[lang]}</Text>
-
-              <View style={styles.groundingActionsRow}>
-                {groundingStepIndex > 0 ? (
-                  <PrimaryButton
-                    label={dict.common.back}
-                    icon="chevron-left"
-                    compact
-                    variant="warm"
-                    onPress={() => setGroundingStepIndex(groundingStepIndex - 1)}
-                  />
-                ) : null}
-                <PrimaryButton
-                  label={
-                    groundingStepIndex < GROUNDING_54321_STEPS.length - 1
-                      ? dict.common.continueAction
-                      : dict.common.confirm
-                  }
-                  icon="chevron-right"
-                  variant="navy"
-                  onPress={() => {
-                    if (groundingStepIndex < GROUNDING_54321_STEPS.length - 1) {
-                      setGroundingStepIndex(groundingStepIndex + 1);
-                    } else {
-                      setGroundingCompleted(true);
-                    }
-                  }}
-                />
-              </View>
-            </View>
-          )}
-        </GlassFocalCard>
-      ) : null}
-
-      {activeTab === 'quotes' ? (
+      {!activeExercise && libraryTab === 'quotes' ? (
         <View style={styles.stackGap}>
           {OFFLINE_MOTIVATIONAL_QUOTES.map((quote, index) => (
             <WarmSurfaceCard key={`quote-${String(index)}`}>
-              <Text style={styles.sectionOverline}>{dict.resources.quotesTab}</Text>
-              <Text style={styles.groundingPromptText}>“{quote[lang]}”</Text>
+              <Text style={styles.supportOverline}>{dict.resources.quotesTab}</Text>
+              <Text style={styles.quoteText}>“{quote[lang]}”</Text>
               <PrimaryButton
                 label={dict.conversation.startCheckIn}
                 icon="message"
@@ -415,7 +326,7 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
         </View>
       ) : null}
 
-      {activeTab === 'phrases' ? (
+      {!activeExercise && libraryTab === 'phrases' ? (
         <View style={styles.stackGap}>
           <NonClinicalBanner message={dict.resources.phraseNonClinicalNotice} />
           <SearchInputField
@@ -450,12 +361,6 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
           </Text>
           {matchingPhrases.map((item) => (
             <OutlinedEditorialCard key={item.id}>
-              <View style={styles.phraseTopRow}>
-                <View style={styles.phraseCategoryBadge}>
-                  <Text style={styles.phraseCategoryBadgeText}>{item.category.toUpperCase()}</Text>
-                </View>
-                <Text style={styles.phraseCodeText}>{item.id.toUpperCase()}</Text>
-              </View>
               <Text style={styles.phraseKinyarwandaHeading}>{item.kinyarwanda}</Text>
               <Text style={styles.phraseTranslationText}>
                 EN: {item.translations.en} · FR: {item.translations.fr}
@@ -468,7 +373,7 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
         </View>
       ) : null}
 
-      {activeTab === 'therapists' ? (
+      {!activeExercise && libraryTab === 'therapists' ? (
         <View style={styles.stackGap}>
           <NonClinicalBanner message={dict.resources.directContactNotice} />
           <WarmSurfaceCard>
@@ -507,50 +412,20 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
           </View>
           {matchingTherapists.map((therapist) => (
             <OutlinedEditorialCard key={therapist.id}>
-              <View style={styles.therapistHeaderRow}>
-                <View style={styles.therapistLocationPill}>
-                  <Text style={styles.therapistLocationText}>
-                    {therapist.district.toUpperCase()} · {therapist.province}
-                  </Text>
-                </View>
-                <View style={styles.verifiedTag}>
-                  <AppIcon name="shield-check" size={12} color={BRAND_PALETTE.deepNavy} />
-                </View>
-              </View>
               <Text style={styles.therapistName}>{therapist.fullName}</Text>
               <Text style={styles.therapistQualification}>{therapist.qualification}</Text>
               <Text style={styles.therapistFacility}>{therapist.facilityName}</Text>
-              <View style={styles.languagesRow}>
-                {therapist.languagesSpoken.map((sp) => (
-                  <View key={sp} style={styles.langBadge}>
-                    <Text style={styles.langBadgeText}>
-                      {sp === 'rw' ? 'Kinyarwanda' : sp === 'en' ? 'English' : 'Français'}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-              <View style={styles.therapistContactRow}>
-                <PrimaryButton
-                  label={therapist.phoneNumber}
-                  icon="phone"
-                  compact
-                  variant="navy"
-                  onPress={() => {
-                    void Linking.openURL(`tel:${therapist.phoneNumber}`);
-                  }}
-                />
-              </View>
+              <PrimaryButton
+                label={therapist.phoneNumber}
+                icon="phone"
+                compact
+                variant="navy"
+                onPress={() => {
+                  void Linking.openURL(`tel:${therapist.phoneNumber}`);
+                }}
+              />
             </OutlinedEditorialCard>
           ))}
-          <WarmSurfaceCard>
-            <PrimaryButton
-              label={dict.community.screenTitle}
-              icon="users"
-              compact
-              variant="outline"
-              onPress={() => router.push('/(main)/community')}
-            />
-          </WarmSurfaceCard>
         </View>
       ) : null}
 
@@ -571,9 +446,6 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  backRow: {
-    alignItems: 'flex-start',
-  },
   hubStack: {
     gap: SPACING.md,
   },
@@ -586,13 +458,13 @@ const styles = StyleSheet.create({
     width: '48%',
     flexGrow: 1,
     minWidth: '46%',
-    minHeight: 148,
+    minHeight: 168,
     backgroundColor: BRAND_PALETTE.warmBeige,
     borderRadius: BORDER_RADIUS.lg,
     borderWidth: 1,
     borderColor: 'rgba(10, 37, 64, 0.08)',
     padding: SPACING.lg,
-    gap: SPACING.sm,
+    gap: 6,
   },
   exerciseIconOrb: {
     width: 40,
@@ -603,6 +475,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 2,
   },
+  exerciseMeta: {
+    ...TYPOGRAPHY_SCALE.smallLabel,
+    color: BRAND_PALETTE.inkMuted,
+  },
   exerciseCardTitle: {
     ...TYPOGRAPHY_SCALE.cardTitle,
     color: BRAND_PALETTE.deepNavy,
@@ -611,135 +487,56 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY_SCALE.secondary,
     color: BRAND_PALETTE.inkMuted,
   },
+  sectionHeading: {
+    ...TYPOGRAPHY_SCALE.label,
+    color: BRAND_PALETTE.warmBeige,
+    marginTop: SPACING.xs,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  quickCard: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: 'rgba(245, 240, 232, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 240, 232, 0.22)',
+    borderRadius: BORDER_RADIUS.lg,
+    padding: SPACING.md,
+    gap: 6,
+  },
+  quickTitle: {
+    ...TYPOGRAPHY_SCALE.label,
+    color: BRAND_PALETTE.warmBeige,
+  },
+  quickBody: {
+    ...TYPOGRAPHY_SCALE.caption,
+    color: 'rgba(245, 240, 232, 0.62)',
+  },
+  libraryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  supportOverline: {
+    ...TYPOGRAPHY_SCALE.smallLabel,
+    color: BRAND_PALETTE.inkMuted,
+  },
   hubSupportText: {
     ...TYPOGRAPHY_SCALE.secondary,
     color: BRAND_PALETTE.inkMuted,
     marginBottom: SPACING.xs,
   },
-  breathingTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  breathingOverline: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.sandMuted,
-  },
-  cycleBadge: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.warmBeige,
-  },
-  breathingStage: {
-    height: 224,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  outerBreathingHalo: {
-    width: 204,
-    height: 204,
-    borderRadius: 102,
-    borderWidth: 1,
-    borderColor: 'rgba(230, 221, 210, 0.25)',
-    position: 'absolute',
-  },
-  innerBreathingOrb: {
-    backgroundColor: BRAND_PALETTE.sandMuted,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 4,
-  },
-  phaseTimerNumber: {
-    ...TYPOGRAPHY_SCALE.display,
-    color: BRAND_PALETTE.deepNavy,
-  },
-  phaseTitleLabel: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.deepNavy,
-    letterSpacing: 1.4,
-  },
-  breathingInstructionText: {
-    ...TYPOGRAPHY_SCALE.bodyLarge,
-    color: BRAND_PALETTE.warmBeige,
-    textAlign: 'center',
-  },
-  completionBox: {
-    backgroundColor: 'rgba(245, 240, 232, 0.14)',
-    padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.md,
-  },
-  completionText: {
-    ...TYPOGRAPHY_SCALE.secondary,
-    color: BRAND_PALETTE.warmBeige,
-    textAlign: 'center',
-  },
-  breathingControlsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  groundingHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sectionOverline: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.inkMuted,
-  },
-  groundingStepCounter: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.inkMuted,
-  },
-  groundingProgressTrack: {
-    flexDirection: 'row',
-    gap: 6,
-    marginVertical: SPACING.xs,
-  },
-  groundingProgressSegment: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: BRAND_PALETTE.sandMuted,
-  },
-  groundingProgressSegmentFilled: {
-    backgroundColor: BRAND_PALETTE.deepNavy,
-  },
-  groundingCompletedCard: {
-    alignItems: 'center',
-    paddingVertical: SPACING.lg,
-    gap: SPACING.md,
-  },
-  groundingCountCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: BRAND_PALETTE.deepNavy,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  groundingCountNumber: {
-    ...TYPOGRAPHY_SCALE.largeHeading,
-    color: BRAND_PALETTE.warmBeige,
-  },
-  groundingSenseTag: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.inkMuted,
-    letterSpacing: 1.3,
-  },
-  groundingPromptText: {
-    ...TYPOGRAPHY_SCALE.sectionHeading,
-    color: BRAND_PALETTE.deepNavy,
-    textAlign: 'center',
-  },
-  groundingActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginTop: SPACING.sm,
+  backRow: {
+    alignItems: 'flex-start',
   },
   stackGap: {
     gap: SPACING.md,
+  },
+  quoteText: {
+    ...TYPOGRAPHY_SCALE.sectionHeading,
+    color: BRAND_PALETTE.deepNavy,
   },
   filterWrapRow: {
     flexDirection: 'row',
@@ -751,9 +548,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: BORDER_RADIUS.pill,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
   },
   categoryPillActive: {
     backgroundColor: BRAND_PALETTE.deepNavy,
+    borderColor: BRAND_PALETTE.deepNavy,
   },
   categoryPillText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
@@ -767,31 +567,9 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY_SCALE.caption,
     color: BRAND_PALETTE.inkMuted,
   },
-  phraseTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  phraseCategoryBadge: {
-    backgroundColor: BRAND_PALETTE.warmBeige,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 3,
-    borderRadius: BORDER_RADIUS.pill,
-  },
-  phraseCategoryBadgeText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    fontSize: 9,
-    color: BRAND_PALETTE.deepNavy,
-  },
-  phraseCodeText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    fontSize: 10,
-    color: BRAND_PALETTE.inkMuted,
-  },
   phraseKinyarwandaHeading: {
     ...TYPOGRAPHY_SCALE.sectionHeading,
     color: BRAND_PALETTE.deepNavy,
-    marginTop: 2,
   },
   phraseTranslationText: {
     ...TYPOGRAPHY_SCALE.secondary,
@@ -821,35 +599,9 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY_SCALE.caption,
     color: BRAND_PALETTE.sandMuted,
   },
-  therapistHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  therapistLocationPill: {
-    backgroundColor: BRAND_PALETTE.warmBeige,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS.pill,
-  },
-  therapistLocationText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    fontSize: 10,
-    color: BRAND_PALETTE.deepNavy,
-  },
-  verifiedTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: BRAND_PALETTE.sandMuted,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS.pill,
-  },
   therapistName: {
     ...TYPOGRAPHY_SCALE.cardTitle,
     color: BRAND_PALETTE.deepNavy,
-    marginTop: 4,
   },
   therapistQualification: {
     ...TYPOGRAPHY_SCALE.secondary,
@@ -858,26 +610,6 @@ const styles = StyleSheet.create({
   therapistFacility: {
     ...TYPOGRAPHY_SCALE.caption,
     color: BRAND_PALETTE.inkMuted,
-  },
-  languagesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginVertical: 4,
-  },
-  langBadge: {
-    backgroundColor: BRAND_PALETTE.warmBeige,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 3,
-    borderRadius: BORDER_RADIUS.sm,
-  },
-  langBadgeText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    fontSize: 10,
-    color: BRAND_PALETTE.deepNavy,
-  },
-  therapistContactRow: {
-    marginTop: SPACING.xs,
-    alignItems: 'flex-start',
+    marginBottom: SPACING.xs,
   },
 });

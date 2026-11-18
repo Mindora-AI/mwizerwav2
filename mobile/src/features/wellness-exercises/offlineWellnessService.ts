@@ -1,13 +1,14 @@
 /**
- * Offline Wellness Resources & Guided Exercises (Section 1.12).
- * Includes:
- * 1. Guided 4-4-6 Breathing Timer with screen-reader announcements
- * 2. 5-4-3-2-1 Sensory Grounding Exercise
- * 3. Preloaded Rwandan Motivational Reflections & Quotes
- * 4. Basic Non-Clinical Mental Health Education
+ * Offline wellness resources — guided exercises, quotes, and education.
+ * Full guided scripts live in guidedExerciseCatalog.ts.
  */
 
 import type { SupportedLanguage } from '../../localization/types.ts';
+import {
+  EXERCISE_BOX_BREATHING,
+  EXERCISE_GROUNDING_54321,
+  GUIDED_EXERCISE_CATALOG,
+} from './guidedExerciseCatalog.ts';
 
 export type BreathingPhase = 'inhale' | 'hold' | 'exhale';
 
@@ -18,14 +19,15 @@ export interface BreathingStepState {
   readonly accessibilityAnnouncement: Readonly<Record<SupportedLanguage, string>>;
 }
 
+/** Legacy 3-phase sequence used by older screens/tests (maps to box inhale/hold/exhale). */
 export const GUIDED_BREATHING_SEQUENCE: readonly BreathingStepState[] = [
   {
     phase: 'inhale',
     durationSeconds: 4,
     instruction: {
-      rw: 'Injiza umwuka mu mazuru witonze (amasegonda 4)',
-      en: 'Inhale gently through your nose (4 seconds)',
-      fr: 'Inspirez doucement par le nez (4 secondes)',
+      rw: 'Injiza umwuka gahoro mu mazuru amasegonda 4.',
+      en: 'Breathe in slowly through your nose for 4 seconds.',
+      fr: 'Inspirez lentement par le nez pendant 4 secondes.',
     },
     accessibilityAnnouncement: {
       rw: 'Injiza umwuka mu gihe cy’amasegonda ane',
@@ -37,9 +39,9 @@ export const GUIDED_BREATHING_SEQUENCE: readonly BreathingStepState[] = [
     phase: 'hold',
     durationSeconds: 4,
     instruction: {
-      rw: 'Fata umwuka mu mutuzo (amasegonda 4)',
-      en: 'Hold softly (4 seconds)',
-      fr: 'Retenez doucement votre souffle (4 secondes)',
+      rw: 'Fata umwuka mu mutuzo amasegonda 4.',
+      en: 'Hold your breath gently for 4 seconds.',
+      fr: 'Retenez doucement votre souffle pendant 4 secondes.',
     },
     accessibilityAnnouncement: {
       rw: 'Fata umwuka amasegonda ane',
@@ -49,23 +51,23 @@ export const GUIDED_BREATHING_SEQUENCE: readonly BreathingStepState[] = [
   },
   {
     phase: 'exhale',
-    durationSeconds: 6,
+    durationSeconds: 4,
     instruction: {
-      rw: 'Sohora umwuka gahoro cyane (amasegonda 6)',
-      en: 'Exhale slowly and release tension (6 seconds)',
-      fr: 'Expirez très lentement (6 secondes)',
+      rw: 'Sohora umwuka gahoro mu kanwa amasegonda 4.',
+      en: 'Breathe out slowly through your mouth for 4 seconds.',
+      fr: 'Expirez lentement par la bouche pendant 4 secondes.',
     },
     accessibilityAnnouncement: {
-      rw: 'Sohora umwuka gahoro mu masegonda atandatu',
-      en: 'Exhale slowly for six seconds',
-      fr: 'Expirez lentement pendant six secondes',
+      rw: 'Sohora umwuka gahoro mu masegonda ane',
+      en: 'Exhale slowly for four seconds',
+      fr: 'Expirez lentement pendant quatre secondes',
     },
   },
 ];
 
 export interface GroundingStep {
   readonly count: 5 | 4 | 3 | 2 | 1;
-  readonly senseKey: 'sight' | 'touch' | 'hearing' | 'smell' | 'gratitude';
+  readonly senseKey: 'sight' | 'touch' | 'hearing' | 'smell' | 'taste';
   readonly prompt: Readonly<Record<SupportedLanguage, string>>;
 }
 
@@ -74,45 +76,45 @@ export const GROUNDING_54321_STEPS: readonly GroundingStep[] = [
     count: 5,
     senseKey: 'sight',
     prompt: {
-      rw: 'Garagaza ibintu 5 ubona hafi yawe ubu.',
-      en: 'Notice 5 things you can see around you right now.',
-      fr: 'Nommez 5 choses que vous pouvez voir autour de vous.',
+      rw: 'Reba aha uri hanyuma wite ku bintu 5 ubona. Reba ibirango bito.',
+      en: 'Look around and name 5 things you can see. Notice small details.',
+      fr: 'Regardez autour de vous et nommez 5 choses que vous voyez. Remarquez les petits détails.',
     },
   },
   {
     count: 4,
     senseKey: 'touch',
     prompt: {
-      rw: 'Garagaza ibintu 4 ushobora gukoraho ukabyumva.',
-      en: 'Notice 4 things you can physically feel or touch.',
-      fr: 'Notez 4 choses que vous pouvez toucher.',
+      rw: 'Zirikana ibintu 4 ushobora gukoraho cyangwa kumva.',
+      en: 'Now notice 4 things you can touch or feel.',
+      fr: 'Remarquez 4 choses que vous pouvez toucher ou sentir.',
     },
   },
   {
     count: 3,
     senseKey: 'hearing',
     prompt: {
-      rw: 'Tega amatwi amajwi 3 wumva aho uri.',
-      en: 'Listen for 3 distinct sounds near or far.',
-      fr: 'Écoutez 3 sons distincts autour de vous.',
+      rw: 'Tega amatwi hanyuma wite ku majwi 3 wumva.',
+      en: 'Listen and name 3 things you can hear.',
+      fr: 'Écoutez et nommez 3 choses que vous entendez.',
     },
   },
   {
     count: 2,
     senseKey: 'smell',
     prompt: {
-      rw: 'Zirikana impumuro 2 ushobora kumva mu mwuka.',
-      en: 'Notice 2 scents in the air or surroundings.',
-      fr: 'Remarquez 2 odeurs dans votre environnement.',
+      rw: 'Zirikana impumuro 2 ushobora kumva (cyangwa ebyiri ukunda).',
+      en: 'Notice 2 things you can smell (or two smells you like).',
+      fr: 'Remarquez 2 odeurs (ou deux odeurs que vous aimez).',
     },
   },
   {
     count: 1,
-    senseKey: 'gratitude',
+    senseKey: 'taste',
     prompt: {
-      rw: 'Vuga ikintu 1 cyiza wibuka cyangwa ushimira uyu munsi.',
-      en: 'Name 1 steady truth or small thing you appreciate today.',
-      fr: 'Nommez 1 chose apaisante ou positive aujourd’hui.',
+      rw: 'Zirikana ikintu 1 ushobora kubona uburyohe.',
+      en: 'Finally, notice 1 thing you can taste.',
+      fr: 'Enfin, remarquez 1 chose que vous pouvez goûter.',
     },
   },
 ];
@@ -171,3 +173,9 @@ export const OFFLINE_EDUCATION_MODULES: readonly {
     },
   },
 ];
+
+export {
+  EXERCISE_BOX_BREATHING,
+  EXERCISE_GROUNDING_54321,
+  GUIDED_EXERCISE_CATALOG,
+};

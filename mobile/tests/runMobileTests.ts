@@ -33,6 +33,7 @@ import { SEEDED_COMMUNITY_POSTS } from '../src/features/community/communityFeedS
 import {
   GROUNDING_54321_STEPS,
   GUIDED_BREATHING_SEQUENCE,
+  GUIDED_EXERCISE_CATALOG,
   OFFLINE_EDUCATION_MODULES,
   OFFLINE_MOTIVATIONAL_QUOTES,
 } from '../src/features/wellness-exercises/offlineWellnessService.ts';
@@ -464,6 +465,11 @@ async function runSuite(): Promise<void> {
     assert(GUIDED_BREATHING_SEQUENCE.length === 3, 'Guided breathing sequence preloaded');
     assert(GROUNDING_54321_STEPS.length === 5, '5-4-3-2-1 grounding steps preloaded');
     assert(OFFLINE_MOTIVATIONAL_QUOTES.length >= 3, 'Motivational quotes preloaded');
+    assert(GUIDED_EXERCISE_CATALOG.length >= 8, 'Full guided exercise catalog preloaded');
+    assert(
+      GUIDED_EXERCISE_CATALOG.every((item) => item.steps.length > 0),
+      'Each guided exercise has steps',
+    );
     assert(OFFLINE_EDUCATION_MODULES.length >= 1, 'Mental health education preloaded');
     results.push(
       'PASS [Scenario 15]: Brand colors, WCAG contrast, 52 Kinyarwanda phrases, 12 therapists & offline wellness exercises',

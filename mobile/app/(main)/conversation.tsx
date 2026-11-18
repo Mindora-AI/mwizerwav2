@@ -170,7 +170,15 @@ export default function ConversationScreen(): JSX.Element {
               onPressExercise: (section) => {
                 router.push({
                   pathname: '/(main)/resources',
-                  params: { section },
+                  params: {
+                    section,
+                    exercise:
+                      section === 'grounding'
+                        ? 'grounding-54321'
+                        : section === 'breathing'
+                          ? 'box-breathing'
+                          : undefined,
+                  },
                 });
               },
             })

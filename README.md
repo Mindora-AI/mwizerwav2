@@ -10,6 +10,7 @@
 
 ```text
 mwizerwav1/
+├── landing/                                   # Marketing site (Vite + React)
 ├── docs/
 │   ├── 01-architecture-and-adr.md            # System Architecture & ADRs
 │   ├── 02-database-and-api-contracts.md       # SQLCipher, PostgreSQL & REST API Contracts

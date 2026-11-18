@@ -153,6 +153,22 @@ export interface TranslationDictionary {
     groundingCardBody: string;
     quotesCardBody: string;
     phrasesCardBody: string;
+    playerStart: string;
+    playerPause: string;
+    playerResume: string;
+    playerNext: string;
+    playerDone: string;
+    playerStartAgain: string;
+    playerVoiceOn: string;
+    playerVoiceOff: string;
+    playerStepOf: string;
+    playerCompleted: string;
+    categoryBreathing: string;
+    categoryGrounding: string;
+    categoryBody: string;
+    quickExtras: string;
+    openPhrases: string;
+    openQuotes: string;
   };
   settings: {
     overline: string;

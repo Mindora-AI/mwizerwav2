@@ -1,21 +1,12 @@
 /**
- * Mwizerwa AI — Redesigned Home Dashboard (Section 5 — The Most Important Screen).
- *
- * Implements:
- * 5.1 Time-aware editorial greeting, current date, lock/profile action, and restrained 114 action
- * 5.2 Daily emotional check-in ("How are you feeling today?") without forcing a written entry
- * 5.3 Asymmetric Bento Quick Actions (Write Journal Hero, Record Voice, Breathing, Mood Insights)
- * 5.4 Live Mood Overview connected to real local SQLCipher records (with honest empty state)
- * 5.5 Compact Editorial Recent Journal Timeline
- * 5.6 Wellness Inspiration & Quote
- * 5.7 Accessible Emergency 114 Support Entry Point
+ * Calm home — soft navy space, glass panels, quiet actions.
  */
 
 import { useState, type JSX } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { isConversationJournalEntry } from '../../src/features/conversation/conversationService.ts';
 import { calculateMoodAnalytics } from '../../src/features/mood-tracking/moodAnalyticsService.ts';
-import { OFFLINE_MOTIVATIONAL_QUOTES } from '../../src/features/wellness-exercises/offlineWellnessService.ts';
 import {
   formatLocalizedDate,
   type SupportedLanguage,
@@ -27,7 +18,6 @@ import {
   GlassFocalCard,
   MoodBadge,
   NavyFeatureCard,
-  NonClinicalBanner,
   OutlinedEditorialCard,
   PrimaryButton,
   ScreenContainer,
@@ -38,6 +28,7 @@ import { useAppStore } from '../../src/shared/hooks/useAppStore.ts';
 import {
   BORDER_RADIUS,
   BRAND_PALETTE,
+  SEMANTIC_COLORS,
   SPACING,
   TYPOGRAPHY_SCALE,
 } from '../../src/shared/theme/tokens.ts';
@@ -52,22 +43,22 @@ function getTimeAwareGreeting(lang: SupportedLanguage, hour: number = new Date()
 
   if (lang === 'rw') {
     return {
-      greeting: isMorning ? 'Mwaramutse.' : isAfternoon ? 'Mwiriwe.' : 'ijoro ryiza.',
-      subtext: 'Fata akanya gato ko kwita ku mutima wawe.',
-      checkInPrompt: 'Wiyumva ute uyu munsi?',
+      greeting: isMorning ? 'Mwaramutse.' : isAfternoon ? 'Mwiriwe.' : 'Ijoro ryiza.',
+      subtext: 'Fata akanya gato.',
+      checkInPrompt: 'Wiyumva ute?',
     };
   }
   if (lang === 'fr') {
     return {
       greeting: isMorning ? 'Bonjour.' : isAfternoon ? 'Bon après-midi.' : 'Bonsoir.',
-      subtext: 'Prenez un moment calme pour vous-même.',
-      checkInPrompt: 'Comment vous sentez-vous aujourd’hui ?',
+      subtext: 'Un moment pour vous.',
+      checkInPrompt: 'Comment vous sentez-vous ?',
     };
   }
   return {
     greeting: isMorning ? 'Good morning.' : isAfternoon ? 'Good afternoon.' : 'Good evening.',
-    subtext: 'Take a quiet moment for yourself.',
-    checkInPrompt: 'How are you feeling today?',
+    subtext: 'A quiet moment for yourself.',
+    checkInPrompt: 'How are you feeling?',
   };
 }
 
@@ -86,9 +77,6 @@ export default function HomeDashboardScreen(): JSX.Element {
     period: 'weekly',
     language: lang,
   });
-
-  const dailyQuote =
-    OFFLINE_MOTIVATIONAL_QUOTES[0]?.[lang] ?? OFFLINE_MOTIVATIONAL_QUOTES[0]?.en ?? '';
 
   const handleOpenEmergency = (): void => {
     setFallbackDialerMessage(null);
@@ -109,25 +97,21 @@ export default function HomeDashboardScreen(): JSX.Element {
     readonly value: SentimentLabel;
     readonly label: string;
     readonly icon: MwizerwaIconName;
-    readonly activeBg: string;
   }> = [
     {
       value: 'positive',
       label: dict.journaling.moodPositive,
       icon: 'mood-calm',
-      activeBg: BRAND_PALETTE.sageGreen,
     },
     {
       value: 'neutral',
       label: dict.journaling.moodNeutral,
       icon: 'mood-steady',
-      activeBg: BRAND_PALETTE.warmBeige,
     },
     {
       value: 'negative',
       label: dict.journaling.moodNegative,
       icon: 'mood-heavy',
-      activeBg: BRAND_PALETTE.softOrange,
     },
   ];
 
@@ -139,20 +123,23 @@ export default function HomeDashboardScreen(): JSX.Element {
       emergencyLabel={dict.navigation.emergency114}
       onPressEmergency114={handleOpenEmergency}
       offlineBadgeLabel={dict.common.offlineReadyBadge}
-      rightActionIcon="lock"
-      onPressRightAction={() => {
-        store.setSessionLocked(true);
-        router.replace('/authentication/lock');
-      }}
+      trailingActions={[
+        {
+          icon: 'sliders',
+          accessibilityLabel: dict.navigation.settings,
+          onPress: () => router.push('/(main)/settings'),
+        },
+        {
+          icon: 'lock',
+          accessibilityLabel: dict.auth.lockedTitle,
+          onPress: () => {
+            store.setSessionLocked(true);
+            router.replace('/authentication/lock');
+          },
+        },
+      ]}
     >
-      {/* 5.2 Daily Reflection Check-In (Gentle, Non-Judgmental, Never Mandatory) */}
       <GlassFocalCard>
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionLabel}>DAILY CHECK-IN</Text>
-          {state.todayQuickMood ? (
-            <Text style={styles.recordedCheckInTag}>Recorded locally</Text>
-          ) : null}
-        </View>
         <Text style={styles.checkInHeadline}>{headerCopy.checkInPrompt}</Text>
         <View style={styles.moodSelectorRow}>
           {moodOptions.map((opt) => {
@@ -163,18 +150,23 @@ export default function HomeDashboardScreen(): JSX.Element {
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
                 accessibilityLabel={opt.label}
-                onPress={() =>
-                  store.setTodayQuickMood(isSelected ? null : opt.value)
-                }
-                style={[
-                  styles.moodOptionTile,
-                  isSelected
-                    ? { backgroundColor: opt.activeBg, borderColor: BRAND_PALETTE.deepNavy }
-                    : styles.moodOptionTileDefault,
-                ]}
+                onPress={() => {
+                  store.setTodayQuickMood(isSelected ? null : opt.value);
+                }}
+                style={[styles.moodOptionTile, isSelected ? styles.moodOptionTileActive : null]}
               >
-                <AppIcon name={opt.icon} size={22} color={BRAND_PALETTE.deepNavy} />
-                <Text style={styles.moodOptionLabel} numberOfLines={1}>
+                <AppIcon
+                  name={opt.icon}
+                  size={22}
+                  color={isSelected ? BRAND_PALETTE.warmBeige : BRAND_PALETTE.deepNavy}
+                />
+                <Text
+                  style={[
+                    styles.moodOptionLabel,
+                    isSelected ? styles.moodOptionLabelActive : null,
+                  ]}
+                  numberOfLines={1}
+                >
                   {opt.label}
                 </Text>
               </Pressable>
@@ -183,78 +175,85 @@ export default function HomeDashboardScreen(): JSX.Element {
         </View>
       </GlassFocalCard>
 
-      {/* 5.3 Quick Actions — Asymmetric Editorial Bento */}
       <NavyFeatureCard>
-        <View style={styles.heroCardTopRow}>
-          <View style={styles.heroIconWrap}>
-            <AppIcon name="notebook" size={22} color={BRAND_PALETTE.deepNavy} />
-          </View>
-          <View style={styles.heroTagPill}>
-            <Text style={styles.heroTagText}>ENCRYPTED NOTEBOOK</Text>
-          </View>
-        </View>
-        <Text style={styles.heroTitle}>{dict.journaling.newEntryTitle}</Text>
-        <Text style={styles.heroSubtitle}>{dict.onboarding.howJournalingWorksBody}</Text>
+        <Text style={styles.heroTitle}>{dict.conversation.startCheckIn}</Text>
+        <Text style={styles.heroSubtitle}>{dict.conversation.startCheckInBody}</Text>
         <PrimaryButton
-          label={dict.journaling.saveEntry}
-          icon="plus"
-          variant="sage"
-          onPress={() => router.push('/(main)/journal')}
+          label={dict.navigation.conversation}
+          icon="message"
+          variant="warm"
+          onPress={() => router.push('/(main)/conversation')}
         />
       </NavyFeatureCard>
 
-      <View style={styles.bentoSecondaryGrid}>
+      <View style={styles.actionGrid}>
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/(main)/journal')}
-          style={styles.bentoTileWarm}
+          style={styles.actionTile}
         >
-          <View style={styles.bentoIconBadgeNavy}>
-            <AppIcon name="waveform" size={18} color={BRAND_PALETTE.offWhite} />
-          </View>
-          <Text style={styles.bentoTileTitle}>{dict.voiceJournal.screenTitle}</Text>
-          <Text style={styles.bentoTileCaption}>Vosk Offline</Text>
+          <AppIcon name="notebook" size={18} color={BRAND_PALETTE.warmBeige} />
+          <Text style={styles.actionTitle}>{dict.navigation.journal}</Text>
         </Pressable>
-
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/(main)/resources')}
-          style={styles.bentoTileWarm}
+          style={styles.actionTile}
         >
-          <View style={styles.bentoIconBadgeSage}>
-            <AppIcon name="wind" size={18} color={BRAND_PALETTE.deepNavy} />
-          </View>
-          <Text style={styles.bentoTileTitle}>{dict.resources.breathingTab}</Text>
-          <Text style={styles.bentoTileCaption}>4-4-6 Rhythm</Text>
+          <AppIcon name="wind" size={18} color={BRAND_PALETTE.warmBeige} />
+          <Text style={styles.actionTitle}>{dict.navigation.resources}</Text>
         </Pressable>
-
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/(main)/insights')}
-          style={styles.bentoTileWarm}
+          style={styles.actionTile}
         >
-          <View style={styles.bentoIconBadgeNavy}>
-            <AppIcon name="chart-line" size={18} color={BRAND_PALETTE.offWhite} />
-          </View>
-          <Text style={styles.bentoTileTitle}>{dict.navigation.insights}</Text>
-          <Text style={styles.bentoTileCaption}>7-Day Patterns</Text>
+          <AppIcon name="chart-line" size={18} color={BRAND_PALETTE.warmBeige} />
+          <Text style={styles.actionTitle}>{dict.navigation.insights}</Text>
         </Pressable>
       </View>
 
-      {/* 5.4 Mood Overview (Real Data Only — Never Invented Statistics) */}
+      <View style={styles.actionGrid}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(main)/community')}
+          style={styles.actionTile}
+        >
+          <AppIcon name="users" size={18} color={BRAND_PALETTE.warmBeige} />
+          <Text style={styles.actionTitle}>{dict.navigation.community}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            router.push({
+              pathname: '/(main)/resources',
+              params: { section: 'therapists' },
+            })
+          }
+          style={styles.actionTile}
+        >
+          <AppIcon name="user-round" size={18} color={BRAND_PALETTE.warmBeige} />
+          <Text style={styles.actionTitle}>{dict.navigation.therapists}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(main)/journal')}
+          style={styles.actionTile}
+        >
+          <AppIcon name="waveform" size={18} color={BRAND_PALETTE.warmBeige} />
+          <Text style={styles.actionTitle}>{dict.voiceJournal.screenTitle}</Text>
+        </Pressable>
+      </View>
+
       <OutlinedEditorialCard>
         <View style={styles.sectionHeaderRow}>
-          <View>
-            <Text style={styles.sectionLabel}>7-DAY OVERVIEW</Text>
-            <Text style={styles.cardHeading}>{dict.insights.distributionHeading}</Text>
-          </View>
+          <Text style={styles.cardHeadingLight}>{dict.insights.distributionHeading}</Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/(main)/insights')}
-            style={styles.textLinkButton}
+            hitSlop={8}
           >
-            <Text style={styles.textLinkLabel}>{dict.navigation.insights}</Text>
-            <AppIcon name="chevron-right" size={14} color={BRAND_PALETTE.deepNavy} />
+            <AppIcon name="chevron-right" size={16} color={BRAND_PALETTE.deepNavy} />
           </Pressable>
         </View>
 
@@ -267,52 +266,41 @@ export default function HomeDashboardScreen(): JSX.Element {
             onAction={() => router.push('/(main)/journal')}
           />
         ) : (
-          <View style={styles.overviewMetricsWrap}>
-            <View style={styles.overviewStatRow}>
-              <View style={styles.overviewStatBox}>
-                <Text style={styles.overviewStatNumber}>{analytics.totalEntries}</Text>
-                <Text style={styles.overviewStatCaption}>Entries (7d)</Text>
-              </View>
-              <View style={styles.overviewStatBox}>
-                <Text style={styles.overviewStatNumber}>
-                  {analytics.distribution.positiveCount}
-                </Text>
-                <Text style={styles.overviewStatCaption}>{dict.journaling.moodPositive}</Text>
-              </View>
-              <View style={styles.overviewStatBox}>
-                <Text style={styles.overviewStatNumber}>
-                  {analytics.distribution.neutralCount}
-                </Text>
-                <Text style={styles.overviewStatCaption}>{dict.journaling.moodNeutral}</Text>
-              </View>
-              <View style={styles.overviewStatBox}>
-                <Text style={styles.overviewStatNumber}>
-                  {analytics.distribution.negativeCount}
-                </Text>
-                <Text style={styles.overviewStatCaption}>{dict.journaling.moodNegative}</Text>
-              </View>
+          <View style={styles.overviewStatRow}>
+            <View style={styles.overviewStatBox}>
+              <Text style={styles.overviewStatNumber}>{analytics.totalEntries}</Text>
+            </View>
+            <View style={styles.overviewStatBox}>
+              <Text style={styles.overviewStatNumber}>{analytics.distribution.positiveCount}</Text>
+              <AppIcon name="mood-calm" size={14} color={BRAND_PALETTE.deepNavy} />
+            </View>
+            <View style={styles.overviewStatBox}>
+              <Text style={styles.overviewStatNumber}>{analytics.distribution.neutralCount}</Text>
+              <AppIcon name="mood-steady" size={14} color={BRAND_PALETTE.deepNavy} />
+            </View>
+            <View style={styles.overviewStatBox}>
+              <Text style={styles.overviewStatNumber}>{analytics.distribution.negativeCount}</Text>
+              <AppIcon name="mood-heavy" size={14} color={BRAND_PALETTE.deepNavy} />
             </View>
           </View>
         )}
       </OutlinedEditorialCard>
 
-      {/* 5.5 Recent Journal Entries (Compact Editorial Timeline Items) */}
       {analytics.recentEntries.length > 0 ? (
         <WarmSurfaceCard>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.cardHeading}>{dict.insights.activityHistoryHeading}</Text>
+            <Text style={styles.cardHeadingDark}>{dict.insights.activityHistoryHeading}</Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/(main)/journal')}
-              style={styles.textLinkButton}
+              hitSlop={8}
             >
-              <Text style={styles.textLinkLabel}>{dict.navigation.journal}</Text>
-              <AppIcon name="chevron-right" size={14} color={BRAND_PALETTE.deepNavy} />
+              <AppIcon name="chevron-right" size={16} color={BRAND_PALETTE.deepNavy} />
             </Pressable>
           </View>
 
           <View style={styles.timelineList}>
-            {analytics.recentEntries.slice(0, 4).map((entry) => {
+            {analytics.recentEntries.slice(0, 3).map((entry) => {
               const effectiveMood = entry.userMoodTag ?? entry.sentimentLabel;
               const moodText =
                 effectiveMood === 'positive'
@@ -330,8 +318,14 @@ export default function HomeDashboardScreen(): JSX.Element {
                 >
                   <View style={styles.timelineIconCircle}>
                     <AppIcon
-                      name={entry.entryType === 'voice' ? 'waveform' : 'notebook'}
-                      size={16}
+                      name={
+                        isConversationJournalEntry(entry)
+                          ? 'message'
+                          : entry.entryType === 'voice'
+                            ? 'waveform'
+                            : 'notebook'
+                      }
+                      size={15}
                       color={BRAND_PALETTE.deepNavy}
                     />
                   </View>
@@ -350,34 +344,6 @@ export default function HomeDashboardScreen(): JSX.Element {
           </View>
         </WarmSurfaceCard>
       ) : null}
-
-      {/* 5.6 Wellness Inspiration */}
-      <WarmSurfaceCard>
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionLabel}>REFLECTION</Text>
-          <AppIcon name="sparkles" size={15} color={BRAND_PALETTE.deepNavy} />
-        </View>
-        <Text style={styles.quoteText}>“{dailyQuote}”</Text>
-        <View style={styles.wellnessButtonsRow}>
-          <PrimaryButton
-            label={dict.resources.phraseLibraryTab}
-            icon="book-open"
-            compact
-            variant="outline"
-            onPress={() => router.push('/(main)/resources')}
-          />
-          <PrimaryButton
-            label={dict.navigation.therapists}
-            icon="user-round"
-            compact
-            variant="navy"
-            onPress={() => router.push('/(main)/resources')}
-          />
-        </View>
-      </WarmSurfaceCard>
-
-      {/* 5.7 Emergency Support & Non-Clinical Clarity */}
-      <NonClinicalBanner message={dict.insights.nonClinicalReminder} />
 
       <Emergency114ConfirmationModal
         visible={emergencyModalVisible}
@@ -399,24 +365,9 @@ export default function HomeDashboardScreen(): JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sectionLabel: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.coolGray,
-    letterSpacing: 1.1,
-  },
-  recordedCheckInTag: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.sageGreen,
-  },
   checkInHeadline: {
     ...TYPOGRAPHY_SCALE.sectionHeading,
     color: BRAND_PALETTE.deepNavy,
-    marginBottom: SPACING.xs,
   },
   moodSelectorRow: {
     flexDirection: 'row',
@@ -425,107 +376,74 @@ const styles = StyleSheet.create({
   moodOptionTile: {
     flex: 1,
     paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.xs,
+    paddingHorizontal: 4,
     borderRadius: BORDER_RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderColor: 'rgba(10, 37, 64, 0.08)',
+    backgroundColor: BRAND_PALETTE.sandMuted,
   },
-  moodOptionTileDefault: {
-    backgroundColor: BRAND_PALETTE.offWhite,
-    borderColor: BRAND_PALETTE.warmBeige,
+  moodOptionTileActive: {
+    backgroundColor: BRAND_PALETTE.deepNavy,
+    borderColor: BRAND_PALETTE.deepNavy,
   },
   moodOptionLabel: {
     ...TYPOGRAPHY_SCALE.smallLabel,
     color: BRAND_PALETTE.deepNavy,
     textAlign: 'center',
   },
-  heroCardTopRow: {
+  moodOptionLabelActive: {
+    color: BRAND_PALETTE.warmBeige,
+  },
+  heroTitle: {
+    ...TYPOGRAPHY_SCALE.sectionHeading,
+    color: BRAND_PALETTE.warmBeige,
+  },
+  heroSubtitle: {
+    ...TYPOGRAPHY_SCALE.secondary,
+    color: 'rgba(245, 240, 232, 0.62)',
+  },
+  actionGrid: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  actionTile: {
+    flex: 1,
+    minWidth: 0,
+    height: 96,
+    backgroundColor: 'rgba(245, 240, 232, 0.10)',
+    borderWidth: 1,
+    borderColor: SEMANTIC_COLORS.border.glassLight,
+    borderRadius: BORDER_RADIUS.lg,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.sm,
+    gap: 10,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  actionTitle: {
+    ...TYPOGRAPHY_SCALE.label,
+    color: BRAND_PALETTE.warmBeige,
+    minHeight: 36,
+  },
+  sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  heroIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: BRAND_PALETTE.sageGreen,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  heroTagPill: {
-    backgroundColor: 'rgba(248, 247, 244, 0.14)',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 5,
-    borderRadius: BORDER_RADIUS.pill,
-  },
-  heroTagText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.offWhite,
-    fontSize: 10,
-  },
-  heroTitle: {
-    ...TYPOGRAPHY_SCALE.sectionHeading,
-    color: BRAND_PALETTE.offWhite,
-  },
-  heroSubtitle: {
-    ...TYPOGRAPHY_SCALE.secondary,
-    color: BRAND_PALETTE.warmBeige,
-  },
-  bentoSecondaryGrid: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  bentoTileWarm: {
-    flex: 1,
-    backgroundColor: BRAND_PALETTE.warmBeige,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.md,
-    gap: 6,
-  },
-  bentoIconBadgeNavy: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: BRAND_PALETTE.deepNavy,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-  bentoIconBadgeSage: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: BRAND_PALETTE.sageGreen,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-  bentoTileTitle: {
-    ...TYPOGRAPHY_SCALE.label,
-    color: BRAND_PALETTE.deepNavy,
-  },
-  bentoTileCaption: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.coolGray,
-    fontSize: 10,
-  },
-  cardHeading: {
+  cardHeadingLight: {
     ...TYPOGRAPHY_SCALE.cardTitle,
     color: BRAND_PALETTE.deepNavy,
+    flex: 1,
+    paddingRight: SPACING.sm,
   },
-  textLinkButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  textLinkLabel: {
-    ...TYPOGRAPHY_SCALE.label,
+  cardHeadingDark: {
+    ...TYPOGRAPHY_SCALE.cardTitle,
     color: BRAND_PALETTE.deepNavy,
-  },
-  overviewMetricsWrap: {
-    paddingTop: SPACING.xs,
+    flex: 1,
+    paddingRight: SPACING.sm,
   },
   overviewStatRow: {
     flexDirection: 'row',
@@ -533,22 +451,15 @@ const styles = StyleSheet.create({
   },
   overviewStatBox: {
     flex: 1,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     borderRadius: BORDER_RADIUS.md,
     paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.xs,
     alignItems: 'center',
     gap: 2,
   },
   overviewStatNumber: {
     ...TYPOGRAPHY_SCALE.sectionHeading,
     color: BRAND_PALETTE.deepNavy,
-  },
-  overviewStatCaption: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.deepNavy,
-    fontSize: 10,
-    textAlign: 'center',
   },
   timelineList: {
     gap: SPACING.xs,
@@ -557,20 +468,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: 'rgba(10, 37, 64, 0.04)',
     padding: SPACING.md,
     borderRadius: BORDER_RADIUS.md,
   },
   timelineIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     justifyContent: 'center',
     alignItems: 'center',
   },
   timelineTextCol: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   timelineTitle: {
@@ -579,17 +491,6 @@ const styles = StyleSheet.create({
   },
   timelineDate: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
-  },
-  quoteText: {
-    ...TYPOGRAPHY_SCALE.bodyLarge,
-    color: BRAND_PALETTE.deepNavy,
-    marginVertical: SPACING.xs,
-  },
-  wellnessButtonsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-    marginTop: SPACING.xs,
+    color: BRAND_PALETTE.inkMuted,
   },
 });

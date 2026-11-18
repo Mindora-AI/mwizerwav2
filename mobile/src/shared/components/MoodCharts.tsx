@@ -1,14 +1,8 @@
 /**
- * Mwizerwa AI — Professional Mood Data Visualization Suite (Section 6).
- *
- * Includes:
- * 1. Truthful Time-Series Mood & Activity Chart with interactive point selection & tooltip
- * 2. Segmented & Ring Sentiment Distribution Breakdown (counts, percentages, total analyzed)
- * 3. 28-Day Interactive Mood Calendar Grid (tappable days, neutral styling for days without data)
- * 4. Accessible text summary fallbacks for screen readers
+ * Calm mood visualizations — navy + beige, readable at a glance.
  */
 
-import { useState, type FC } from 'react';
+import { useEffect, useState, type FC } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type {
   DailyTrendPoint,
@@ -18,6 +12,8 @@ import type { SentimentLabel } from '../../services/ai/sentimentAnalyzer.ts';
 import {
   BORDER_RADIUS,
   BRAND_PALETTE,
+  FONT_FAMILIES,
+  SEMANTIC_COLORS,
   SPACING,
   TYPOGRAPHY_SCALE,
 } from '../theme/tokens.ts';
@@ -25,15 +21,15 @@ import { AppIcon } from './IconSystem.tsx';
 
 function getMoodColor(mood: SentimentLabel | 'none'): string {
   if (mood === 'positive') {
-    return BRAND_PALETTE.sageGreen;
+    return SEMANTIC_COLORS.mood.positive;
   }
   if (mood === 'negative') {
-    return BRAND_PALETTE.softOrange;
+    return SEMANTIC_COLORS.mood.negative;
   }
   if (mood === 'neutral') {
-    return BRAND_PALETTE.deepNavy;
+    return SEMANTIC_COLORS.mood.neutral;
   }
-  return BRAND_PALETTE.warmBeige;
+  return 'rgba(10, 37, 64, 0.12)';
 }
 
 export interface MoodTrendChartProps {
@@ -51,21 +47,38 @@ export const MoodTrendChart: FC<MoodTrendChartProps> = ({
   moodLabels,
   emptyMessage,
 }) => {
-  const [selectedIndex, setSelectedIndex] = useState<number>(
-    points.length > 0 ? points.length - 1 : 0,
+  const visiblePoints = points.slice(-10);
+  const [selectedKey, setSelectedKey] = useState<string | null>(
+    visiblePoints.length > 0 ? visiblePoints[visiblePoints.length - 1]!.dateKey : null,
   );
 
-  if (points.length === 0) {
+  useEffect(() => {
+    const nextVisible = points.slice(-10);
+    if (nextVisible.length === 0) {
+      setSelectedKey(null);
+      return;
+    }
+    setSelectedKey((prev) => {
+      if (prev && nextVisible.some((p) => p.dateKey === prev)) {
+        return prev;
+      }
+      return nextVisible[nextVisible.length - 1]!.dateKey;
+    });
+  }, [points]);
+
+  if (visiblePoints.length === 0) {
     return (
       <View style={styles.emptyChartBox}>
-        <AppIcon name="chart-line" size={24} color={BRAND_PALETTE.coolGray} />
+        <AppIcon name="chart-line" size={22} color={BRAND_PALETTE.inkMuted} />
         <Text style={styles.emptyChartText}>{emptyMessage}</Text>
       </View>
     );
   }
 
-  const maxCount = Math.max(1, ...points.map((p) => p.entryCount));
-  const safeSelected = points[Math.min(selectedIndex, points.length - 1)] ?? points[0];
+  const maxCount = Math.max(1, ...visiblePoints.map((p) => p.entryCount));
+  const safeSelected =
+    visiblePoints.find((p) => p.dateKey === selectedKey) ??
+    visiblePoints[visiblePoints.length - 1]!;
   const selectedMoodLabel =
     safeSelected.dominantMood === 'positive'
       ? moodLabels.positive
@@ -77,10 +90,9 @@ export const MoodTrendChart: FC<MoodTrendChartProps> = ({
     <View
       accessible
       accessibilityRole="summary"
-      accessibilityLabel={`Mood trend chart with ${points.length} active days. Selected date ${safeSelected.dateKey} has ${safeSelected.entryCount} entries with ${selectedMoodLabel} tone.`}
+      accessibilityLabel={`Mood trend chart with ${visiblePoints.length} active days.`}
       style={styles.chartContainer}
     >
-      {/* Interactive Tooltip Header */}
       <View style={styles.tooltipPill}>
         <View style={styles.tooltipLeft}>
           <View
@@ -89,32 +101,28 @@ export const MoodTrendChart: FC<MoodTrendChartProps> = ({
               { backgroundColor: getMoodColor(safeSelected.dominantMood) },
             ]}
           />
-          <View>
+          <View style={styles.tooltipTextCol}>
             <Text style={styles.tooltipDate}>{safeSelected.dateKey}</Text>
             <Text style={styles.tooltipSubtitle}>{selectedMoodLabel}</Text>
           </View>
         </View>
         <View style={styles.tooltipCountBadge}>
-          <Text style={styles.tooltipCountText}>
-            {safeSelected.entryCount} {safeSelected.entryCount === 1 ? 'entry' : 'entries'}
-          </Text>
+          <Text style={styles.tooltipCountText}>{safeSelected.entryCount}</Text>
         </View>
       </View>
 
-      {/* Truthful Categorical Lane + Activity Bar Columns */}
       <View style={styles.columnsRow}>
-        {points.slice(-10).map((pt, idx) => {
+        {visiblePoints.map((pt) => {
           const isSelected = pt.dateKey === safeSelected.dateKey;
-          const heightRatio = Math.max(0.24, pt.entryCount / maxCount);
-          const barHeight = Math.round(heightRatio * 104);
-          const shortDate = pt.dateKey.slice(5); // MM-DD
+          const heightRatio = Math.max(0.22, pt.entryCount / maxCount);
+          const barHeight = Math.round(heightRatio * 108);
+          const shortDate = pt.dateKey.slice(5);
 
           return (
             <Pressable
               key={pt.dateKey}
               accessibilityRole="button"
-              accessibilityLabel={`${pt.dateKey}: ${pt.entryCount} entries`}
-              onPress={() => setSelectedIndex(idx)}
+              onPress={() => setSelectedKey(pt.dateKey)}
               style={styles.columnTouchTarget}
             >
               <View style={styles.columnTrack}>
@@ -123,20 +131,15 @@ export const MoodTrendChart: FC<MoodTrendChartProps> = ({
                     styles.columnFill,
                     {
                       height: barHeight,
-                      backgroundColor: getMoodColor(pt.dominantMood),
-                      opacity: isSelected ? 1 : 0.68,
-                      borderWidth: isSelected ? 2 : 0,
-                      borderColor: BRAND_PALETTE.deepNavy,
+                      backgroundColor: isSelected
+                        ? BRAND_PALETTE.deepNavy
+                        : getMoodColor(pt.dominantMood),
+                      opacity: isSelected ? 1 : 0.85,
                     },
                   ]}
                 />
               </View>
-              <Text
-                style={[
-                  styles.axisLabel,
-                  isSelected ? styles.axisLabelActive : null,
-                ]}
-              >
+              <Text style={[styles.axisLabel, isSelected ? styles.axisLabelActive : null]}>
                 {shortDate}
               </Text>
             </Pressable>
@@ -144,18 +147,17 @@ export const MoodTrendChart: FC<MoodTrendChartProps> = ({
         })}
       </View>
 
-      {/* Legend */}
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: BRAND_PALETTE.sageGreen }]} />
+          <View style={[styles.legendSwatch, { backgroundColor: SEMANTIC_COLORS.mood.positive }]} />
           <Text style={styles.legendText}>{moodLabels.positive}</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: BRAND_PALETTE.deepNavy }]} />
+          <View style={[styles.legendSwatch, { backgroundColor: SEMANTIC_COLORS.mood.neutral }]} />
           <Text style={styles.legendText}>{moodLabels.neutral}</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: BRAND_PALETTE.softOrange }]} />
+          <View style={[styles.legendSwatch, { backgroundColor: SEMANTIC_COLORS.mood.negative }]} />
           <Text style={styles.legendText}>{moodLabels.negative}</Text>
         </View>
       </View>
@@ -189,7 +191,6 @@ export const SentimentDistributionChart: FC<SentimentDistributionChartProps> = (
 
   return (
     <View style={styles.distributionContainer}>
-      {/* Segmented Proportional Bar */}
       <View style={styles.segmentedTrack}>
         {hasAny ? (
           <>
@@ -197,7 +198,7 @@ export const SentimentDistributionChart: FC<SentimentDistributionChartProps> = (
               <View
                 style={[
                   styles.segmentBar,
-                  { flex: posFlex, backgroundColor: BRAND_PALETTE.sageGreen },
+                  { flex: posFlex, backgroundColor: SEMANTIC_COLORS.mood.positive },
                 ]}
               />
             ) : null}
@@ -205,7 +206,7 @@ export const SentimentDistributionChart: FC<SentimentDistributionChartProps> = (
               <View
                 style={[
                   styles.segmentBar,
-                  { flex: neuFlex, backgroundColor: BRAND_PALETTE.deepNavy },
+                  { flex: neuFlex, backgroundColor: SEMANTIC_COLORS.mood.neutral },
                 ]}
               />
             ) : null}
@@ -213,60 +214,54 @@ export const SentimentDistributionChart: FC<SentimentDistributionChartProps> = (
               <View
                 style={[
                   styles.segmentBar,
-                  { flex: negFlex, backgroundColor: BRAND_PALETTE.softOrange },
+                  { flex: negFlex, backgroundColor: SEMANTIC_COLORS.mood.negative },
                 ]}
               />
             ) : null}
           </>
         ) : (
           <View
-            style={[
-              styles.segmentBar,
-              { flex: 1, backgroundColor: BRAND_PALETTE.warmBeige },
-            ]}
+            style={[styles.segmentBar, { flex: 1, backgroundColor: 'rgba(10, 37, 64, 0.12)' }]}
           />
         )}
       </View>
 
-      {/* Detailed Breakdown Rows */}
       <View style={styles.breakdownGrid}>
-        <View style={styles.breakdownCard}>
-          <View style={[styles.legendSwatch, { backgroundColor: BRAND_PALETTE.sageGreen }]} />
-          <Text style={styles.breakdownCount}>{distribution.positiveCount}</Text>
-          <Text style={styles.breakdownPct}>
-            {hasSufficientData && distribution.positivePct !== null
-              ? `${distribution.positivePct}%`
-              : '—'}
-          </Text>
-          <Text style={styles.breakdownLabel}>{moodLabels.positive}</Text>
-        </View>
-
-        <View style={styles.breakdownCard}>
-          <View style={[styles.legendSwatch, { backgroundColor: BRAND_PALETTE.deepNavy }]} />
-          <Text style={styles.breakdownCount}>{distribution.neutralCount}</Text>
-          <Text style={styles.breakdownPct}>
-            {hasSufficientData && distribution.neutralPct !== null
-              ? `${distribution.neutralPct}%`
-              : '—'}
-          </Text>
-          <Text style={styles.breakdownLabel}>{moodLabels.neutral}</Text>
-        </View>
-
-        <View style={styles.breakdownCard}>
-          <View style={[styles.legendSwatch, { backgroundColor: BRAND_PALETTE.softOrange }]} />
-          <Text style={styles.breakdownCount}>{distribution.negativeCount}</Text>
-          <Text style={styles.breakdownPct}>
-            {hasSufficientData && distribution.negativePct !== null
-              ? `${distribution.negativePct}%`
-              : '—'}
-          </Text>
-          <Text style={styles.breakdownLabel}>{moodLabels.negative}</Text>
-        </View>
+        {(
+          [
+            ['positive', distribution.positiveCount, distribution.positivePct, moodLabels.positive],
+            ['neutral', distribution.neutralCount, distribution.neutralPct, moodLabels.neutral],
+            ['negative', distribution.negativeCount, distribution.negativePct, moodLabels.negative],
+          ] as const
+        ).map(([key, count, pct, label]) => (
+          <View key={key} style={styles.breakdownCard}>
+            <View
+              style={[
+                styles.legendSwatch,
+                {
+                  backgroundColor:
+                    key === 'positive'
+                      ? SEMANTIC_COLORS.mood.positive
+                      : key === 'negative'
+                        ? SEMANTIC_COLORS.mood.negative
+                        : SEMANTIC_COLORS.mood.neutral,
+                },
+              ]}
+            />
+            <Text style={styles.breakdownCount}>{count}</Text>
+            <Text style={styles.breakdownPct}>
+              {hasSufficientData && pct !== null ? `${pct}%` : '—'}
+            </Text>
+            <Text style={styles.breakdownLabel} numberOfLines={2}>
+              {label}
+            </Text>
+          </View>
+        ))}
       </View>
 
       <Text style={styles.totalAnalyzedCaption}>
-        Total analyzed entries: {totalAnalyzed}
-        {!hasSufficientData ? ` • ${insufficientMessage}` : ''}
+        {totalAnalyzed}
+        {!hasSufficientData ? ` · ${insufficientMessage}` : ''}
       </Text>
     </View>
   );
@@ -291,7 +286,6 @@ export const MoodCalendarGrid: FC<MoodCalendarGridProps> = ({
     byDate.set(pt.dateKey, pt);
   }
 
-  // Build 28-day window ending today
   const days: Array<{
     dateKey: string;
     dayNumber: string;
@@ -302,10 +296,9 @@ export const MoodCalendarGrid: FC<MoodCalendarGridProps> = ({
     const d = new Date(now.getTime());
     d.setUTCDate(d.getUTCDate() - offset);
     const dateKey = d.toISOString().slice(0, 10);
-    const dayNumber = String(d.getUTCDate());
     days.push({
       dateKey,
-      dayNumber,
+      dayNumber: String(d.getUTCDate()),
       point: byDate.get(dateKey) ?? null,
     });
   }
@@ -322,10 +315,7 @@ export const MoodCalendarGrid: FC<MoodCalendarGridProps> = ({
             <Pressable
               key={day.dateKey}
               accessibilityRole="button"
-              accessibilityLabel={`${day.dateKey}${hasData ? `, ${day.point?.entryCount} entries` : ', no entries'}`}
-              onPress={() =>
-                onSelectDateKey(isSelected ? null : day.dateKey)
-              }
+              onPress={() => onSelectDateKey(isSelected ? null : day.dateKey)}
               style={[
                 styles.calendarCell,
                 hasData ? styles.calendarCellWithData : styles.calendarCellEmpty,
@@ -344,9 +334,7 @@ export const MoodCalendarGrid: FC<MoodCalendarGridProps> = ({
                 style={[
                   styles.calendarMoodDot,
                   {
-                    backgroundColor: isSelected
-                      ? BRAND_PALETTE.offWhite
-                      : dotColor,
+                    backgroundColor: isSelected ? BRAND_PALETTE.warmBeige : dotColor,
                   },
                 ]}
               />
@@ -368,36 +356,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.sm,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: BRAND_PALETTE.warmBeige,
   },
   emptyChartText: {
     ...TYPOGRAPHY_SCALE.secondary,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
     textAlign: 'center',
   },
   tooltipPill: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     borderRadius: BORDER_RADIUS.md,
     borderWidth: 1,
-    borderColor: BRAND_PALETTE.warmBeige,
+    borderColor: 'rgba(10, 37, 64, 0.08)',
   },
   tooltipLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+    flex: 1,
+    minWidth: 0,
+  },
+  tooltipTextCol: {
+    flex: 1,
+    minWidth: 0,
   },
   moodDotLarge: {
     width: 12,
     height: 12,
     borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(10, 37, 64, 0.18)',
   },
   tooltipDate: {
     ...TYPOGRAPHY_SCALE.label,
@@ -405,57 +399,55 @@ const styles = StyleSheet.create({
   },
   tooltipSubtitle: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   tooltipCountBadge: {
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: BRAND_PALETTE.deepNavy,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 4,
     borderRadius: BORDER_RADIUS.pill,
   },
   tooltipCountText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.warmBeige,
   },
   columnsRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    height: 136,
+    height: 140,
     paddingTop: SPACING.sm,
-    paddingHorizontal: SPACING.xs,
   },
   columnTouchTarget: {
     alignItems: 'center',
     flex: 1,
-    gap: 6,
+    gap: 8,
   },
   columnTrack: {
-    width: 18,
-    height: 104,
-    borderRadius: 9,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    width: 16,
+    height: 108,
+    borderRadius: 10,
+    backgroundColor: 'rgba(10, 37, 64, 0.08)',
     justifyContent: 'flex-end',
     overflow: 'hidden',
   },
   columnFill: {
     width: '100%',
-    borderRadius: 9,
+    borderRadius: 10,
   },
   axisLabel: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    fontSize: 10,
-    color: BRAND_PALETTE.coolGray,
+    fontSize: 9,
+    color: BRAND_PALETTE.inkMuted,
   },
   axisLabelActive: {
     color: BRAND_PALETTE.deepNavy,
-    fontWeight: '700',
+    fontFamily: FONT_FAMILIES.displaySemibold,
   },
   legendRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: SPACING.md,
-    paddingTop: SPACING.xs,
   },
   legendItem: {
     flexDirection: 'row',
@@ -466,21 +458,23 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(10, 37, 64, 0.16)',
   },
   legendText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.inkMuted,
   },
   distributionContainer: {
     gap: SPACING.md,
   },
   segmentedTrack: {
-    height: 16,
+    height: 14,
     borderRadius: BORDER_RADIUS.pill,
     overflow: 'hidden',
     flexDirection: 'row',
     gap: 3,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: 'rgba(10, 37, 64, 0.08)',
   },
   segmentBar: {
     height: '100%',
@@ -492,11 +486,12 @@ const styles = StyleSheet.create({
   },
   breakdownCard: {
     flex: 1,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    minWidth: 0,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     borderRadius: BORDER_RADIUS.md,
     padding: SPACING.md,
     borderWidth: 1,
-    borderColor: BRAND_PALETTE.warmBeige,
+    borderColor: 'rgba(10, 37, 64, 0.08)',
     gap: 2,
   },
   breakdownCount: {
@@ -506,7 +501,7 @@ const styles = StyleSheet.create({
   },
   breakdownPct: {
     ...TYPOGRAPHY_SCALE.label,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   breakdownLabel: {
     ...TYPOGRAPHY_SCALE.caption,
@@ -514,7 +509,7 @@ const styles = StyleSheet.create({
   },
   totalAnalyzedCaption: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   calendarWrapper: {
     gap: SPACING.sm,
@@ -522,40 +517,40 @@ const styles = StyleSheet.create({
   calendarGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
   calendarCell: {
-    width: '12.2%',
-    minWidth: 38,
+    width: '12.5%',
+    minWidth: 36,
+    maxWidth: 44,
     height: 44,
     borderRadius: BORDER_RADIUS.sm,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
   },
   calendarCellEmpty: {
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: 'rgba(10, 37, 64, 0.04)',
     borderWidth: 1,
-    borderColor: BRAND_PALETTE.warmBeige,
+    borderColor: 'rgba(10, 37, 64, 0.08)',
   },
   calendarCellWithData: {
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: BRAND_PALETTE.sandMuted,
   },
   calendarCellSelected: {
     backgroundColor: BRAND_PALETTE.deepNavy,
-    borderColor: BRAND_PALETTE.deepNavy,
   },
   calendarDayText: {
     ...TYPOGRAPHY_SCALE.caption,
+    fontFamily: FONT_FAMILIES.displaySemibold,
     color: BRAND_PALETTE.deepNavy,
-    fontWeight: '600',
   },
   calendarDayTextSelected: {
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   calendarMoodDot: {
-    width: 6,
-    height: 6,
+    width: 5,
+    height: 5,
     borderRadius: 3,
   },
 });

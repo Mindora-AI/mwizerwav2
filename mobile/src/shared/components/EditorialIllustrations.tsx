@@ -1,13 +1,12 @@
 /**
  * Mwizerwa AI — Custom Architectural & Editorial Illustrations (Section 3 & Section 4).
  *
- * Minimal, sophisticated geometric compositions using strictly the Mwizerwa brand palette
- * (#0A2239 Deep Navy, #E6DDD2 Warm Beige, #6BAF7B Sage Green, #F2994A Soft Orange, #94A3B8 Cool Gray, #F8F7F4 Off White).
+ * Minimal geometric compositions using the calm navy + beige palette only.
  */
 
 import type { FC } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { BORDER_RADIUS, BRAND_PALETTE, SPACING, TYPOGRAPHY_SCALE } from '../theme/tokens.ts';
+import {  BORDER_RADIUS, BRAND_PALETTE, SPACING, TYPOGRAPHY_SCALE, SEMANTIC_COLORS } from '../theme/tokens.ts';
 import { AppIcon } from './IconSystem.tsx';
 
 export type EditorialIllustrationVariant =
@@ -33,7 +32,7 @@ export const EditorialIllustration: FC<{
             <AppIcon name="mood-calm" size={20} color={BRAND_PALETTE.deepNavy} />
           </View>
           <View style={styles.navyCoreOrb}>
-            <AppIcon name="sparkles" size={28} color={BRAND_PALETTE.offWhite} />
+            <AppIcon name="sparkles" size={28} color={BRAND_PALETTE.warmBeige} />
             <Text style={styles.coreMonogram}>MWIZERWA</Text>
           </View>
         </View>
@@ -52,7 +51,7 @@ export const EditorialIllustration: FC<{
             <View style={styles.paperLineFull} />
             <View style={styles.paperLineMedium} />
             <View style={styles.waveformPill}>
-              <AppIcon name="waveform" size={20} color={BRAND_PALETTE.offWhite} />
+              <AppIcon name="waveform" size={20} color={BRAND_PALETTE.warmBeige} />
             </View>
           </View>
         </View>
@@ -64,10 +63,10 @@ export const EditorialIllustration: FC<{
           <View style={styles.chartCardSurface}>
             <View style={styles.chartBarsContainer}>
               <View style={[styles.chartBar, { height: 34, backgroundColor: BRAND_PALETTE.warmBeige }]} />
-              <View style={[styles.chartBar, { height: 58, backgroundColor: BRAND_PALETTE.sageGreen }]} />
+              <View style={[styles.chartBar, { height: 58, backgroundColor: BRAND_PALETTE.sandMuted }]} />
               <View style={[styles.chartBar, { height: 46, backgroundColor: BRAND_PALETTE.warmBeige }]} />
-              <View style={[styles.chartBar, { height: 78, backgroundColor: BRAND_PALETTE.sageGreen }]} />
-              <View style={[styles.chartBar, { height: 52, backgroundColor: BRAND_PALETTE.softOrange }]} />
+              <View style={[styles.chartBar, { height: 78, backgroundColor: BRAND_PALETTE.sandMuted }]} />
+              <View style={[styles.chartBar, { height: 52, backgroundColor: BRAND_PALETTE.sandMuted }]} />
               <View style={[styles.chartBar, { height: 88, backgroundColor: BRAND_PALETTE.deepNavy }]} />
             </View>
             <View style={styles.chartFooterRow}>
@@ -83,7 +82,7 @@ export const EditorialIllustration: FC<{
         <View style={styles.canvas}>
           <View style={styles.outerRing} />
           <View style={styles.vaultShieldSurface}>
-            <AppIcon name="shield-check" size={44} color={BRAND_PALETTE.offWhite} />
+            <AppIcon name="shield-check" size={44} color={BRAND_PALETTE.warmBeige} />
             <View style={styles.cipherTag}>
               <Text style={styles.cipherTagText}>AES-256 • SQLCIPHER</Text>
             </View>
@@ -129,7 +128,7 @@ const styles = StyleSheet.create({
     height: 138,
     borderRadius: 69,
     borderWidth: 1,
-    borderColor: BRAND_PALETTE.coolGray,
+    borderColor: SEMANTIC_COLORS.text.secondary,
     opacity: 0.35,
     position: 'absolute',
   },
@@ -144,7 +143,7 @@ const styles = StyleSheet.create({
   },
   coreMonogram: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
     fontSize: 9,
     letterSpacing: 1.4,
   },
@@ -166,7 +165,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -191,7 +190,7 @@ const styles = StyleSheet.create({
     width: 176,
     height: 132,
     borderRadius: BORDER_RADIUS.lg,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.warmBeige,
     borderWidth: 1.5,
     borderColor: BRAND_PALETTE.deepNavy,
     padding: SPACING.md,
@@ -206,7 +205,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.sandMuted,
   },
   paperLineShort: {
     width: 64,
@@ -237,7 +236,7 @@ const styles = StyleSheet.create({
     width: 196,
     height: 142,
     borderRadius: BORDER_RADIUS.lg,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.warmBeige,
     borderWidth: 1.5,
     borderColor: BRAND_PALETTE.warmBeige,
     padding: SPACING.md,
@@ -269,7 +268,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   cipherTag: {
-    backgroundColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 3,
     borderRadius: BORDER_RADIUS.pill,
@@ -283,7 +282,7 @@ const styles = StyleSheet.create({
     width: 78,
     height: 78,
     borderRadius: 39,
-    backgroundColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 44,
@@ -292,7 +291,7 @@ const styles = StyleSheet.create({
     width: 78,
     height: 78,
     borderRadius: 39,
-    backgroundColor: BRAND_PALETTE.softOrange,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 44,
@@ -308,6 +307,6 @@ const styles = StyleSheet.create({
   },
   bridgeLabel: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
 });

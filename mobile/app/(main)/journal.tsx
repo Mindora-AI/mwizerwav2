@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { toUserFacingError } from '../../src/core/errors/appErrors.ts';
 import type { JournalEntryRecord } from '../../src/database/repositories/journalRepository.ts';
+import { isConversationJournalEntry } from '../../src/features/conversation/conversationService.ts';
 import { formatLocalizedDate } from '../../src/localization/index.ts';
 import type { SentimentLabel } from '../../src/services/ai/sentimentAnalyzer.ts';
 import {
@@ -37,12 +38,11 @@ import {
 } from '../../src/shared/components/DesignSystem.tsx';
 import { AppIcon } from '../../src/shared/components/IconSystem.tsx';
 import { useAppStore } from '../../src/shared/hooks/useAppStore.ts';
-import {
+import { 
   BORDER_RADIUS,
   BRAND_PALETTE,
   SPACING,
-  TYPOGRAPHY_SCALE,
-} from '../../src/shared/theme/tokens.ts';
+  TYPOGRAPHY_SCALE } from '../../src/shared/theme/tokens.ts';
 
 type JournalWorkspaceTab = 'write' | 'voice' | 'timeline';
 
@@ -80,7 +80,7 @@ export default function JournalScreen(): JSX.Element {
   // Timeline filter state
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [moodFilter, setMoodFilter] = useState<SentimentLabel | 'all'>('all');
-  const [typeFilter, setTypeFilter] = useState<'all' | 'text' | 'voice'>('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'text' | 'voice' | 'checkin'>('all');
 
   // Feedback banners
   const [statusToast, setStatusToast] = useState<string | null>(null);
@@ -195,7 +195,15 @@ export default function JournalScreen(): JSX.Element {
         return false;
       }
     }
-    if (typeFilter !== 'all' && entry.entryType !== typeFilter) {
+    if (typeFilter === 'checkin') {
+      if (!isConversationJournalEntry(entry)) {
+        return false;
+      }
+    } else if (typeFilter === 'text') {
+      if (entry.entryType !== 'text' || isConversationJournalEntry(entry)) {
+        return false;
+      }
+    } else if (typeFilter !== 'all' && entry.entryType !== typeFilter) {
       return false;
     }
     const q = searchQuery.trim().toLowerCase();
@@ -210,7 +218,7 @@ export default function JournalScreen(): JSX.Element {
 
   return (
     <ScreenContainer
-      overline="PERSONAL ENCRYPTED NOTEBOOK"
+      overline={dict.journaling.notebookOverline}
       title={dict.journaling.screenTitle}
       subtitle={dict.journaling.sentimentMockBadge}
       emergencyLabel={dict.navigation.emergency114}
@@ -222,7 +230,7 @@ export default function JournalScreen(): JSX.Element {
         <MoodBadge mood="positive" label={statusToast} />
       ) : null}
 
-      {/* Top Mode Switcher: Notebook Writer | Voice Studio | Timeline */}
+      {/* Top Mode Switcher: Write | Voice | History — stacked icon + label for calm spacing */}
       <View style={styles.modeSwitcherBar}>
         <Pressable
           accessibilityRole="button"
@@ -237,10 +245,10 @@ export default function JournalScreen(): JSX.Element {
         >
           <AppIcon
             name="notebook"
-            size={15}
+            size={18}
             color={
               activeTab === 'write' && !selectedEntry
-                ? BRAND_PALETTE.offWhite
+                ? BRAND_PALETTE.warmBeige
                 : BRAND_PALETTE.deepNavy
             }
           />
@@ -249,8 +257,9 @@ export default function JournalScreen(): JSX.Element {
               styles.modeTabText,
               activeTab === 'write' && !selectedEntry ? styles.modeTabTextActive : null,
             ]}
+            numberOfLines={1}
           >
-            {dict.journaling.newEntryTitle}
+            {dict.journaling.writeTab}
           </Text>
         </Pressable>
 
@@ -267,10 +276,10 @@ export default function JournalScreen(): JSX.Element {
         >
           <AppIcon
             name="waveform"
-            size={15}
+            size={18}
             color={
               activeTab === 'voice' && !selectedEntry
-                ? BRAND_PALETTE.offWhite
+                ? BRAND_PALETTE.warmBeige
                 : BRAND_PALETTE.deepNavy
             }
           />
@@ -279,8 +288,9 @@ export default function JournalScreen(): JSX.Element {
               styles.modeTabText,
               activeTab === 'voice' && !selectedEntry ? styles.modeTabTextActive : null,
             ]}
+            numberOfLines={1}
           >
-            {dict.voiceJournal.screenTitle}
+            {dict.journaling.voiceTab}
           </Text>
         </Pressable>
 
@@ -297,10 +307,10 @@ export default function JournalScreen(): JSX.Element {
         >
           <AppIcon
             name="calendar"
-            size={15}
+            size={18}
             color={
               activeTab === 'timeline' || selectedEntry
-                ? BRAND_PALETTE.offWhite
+                ? BRAND_PALETTE.warmBeige
                 : BRAND_PALETTE.deepNavy
             }
           />
@@ -309,8 +319,9 @@ export default function JournalScreen(): JSX.Element {
               styles.modeTabText,
               activeTab === 'timeline' || selectedEntry ? styles.modeTabTextActive : null,
             ]}
+            numberOfLines={1}
           >
-            History ({state.entries.length})
+            {dict.journaling.historyTab}
           </Text>
         </Pressable>
       </View>
@@ -440,7 +451,7 @@ export default function JournalScreen(): JSX.Element {
                 {formatLocalizedDate(new Date().toISOString(), state.language)}
               </Text>
               <View style={styles.encryptionTag}>
-                <AppIcon name="lock" size={12} color={BRAND_PALETTE.sageGreen} />
+                <AppIcon name="lock" size={12} color={BRAND_PALETTE.sandMuted} />
                 <Text style={styles.encryptionTagText}>LOCAL SQLCIPHER</Text>
               </View>
             </View>
@@ -448,7 +459,7 @@ export default function JournalScreen(): JSX.Element {
             <TextInput
               accessibilityLabel={dict.journaling.titlePlaceholder}
               placeholder={dict.journaling.titlePlaceholder}
-              placeholderTextColor={BRAND_PALETTE.coolGray}
+              placeholderTextColor={BRAND_PALETTE.inkMuted}
               value={title}
               onChangeText={setTitle}
               style={styles.notebookTitleInput}
@@ -459,7 +470,7 @@ export default function JournalScreen(): JSX.Element {
             <TextInput
               accessibilityLabel={dict.journaling.contentPlaceholder}
               placeholder={dict.journaling.contentPlaceholder}
-              placeholderTextColor={BRAND_PALETTE.coolGray}
+              placeholderTextColor={BRAND_PALETTE.inkMuted}
               value={content}
               onChangeText={setContent}
               multiline
@@ -530,7 +541,7 @@ export default function JournalScreen(): JSX.Element {
             <NavyFeatureCard>
               <View style={styles.voiceTopBadgeRow}>
                 <View style={styles.voskChip}>
-                  <AppIcon name="waveform" size={13} color={BRAND_PALETTE.sageGreen} />
+                  <AppIcon name="waveform" size={13} color={BRAND_PALETTE.sandMuted} />
                   <Text style={styles.voskChipText}>{dict.voiceJournal.offlineVoskBadge}</Text>
                 </View>
                 <Text style={styles.voiceClockText}>
@@ -554,9 +565,9 @@ export default function JournalScreen(): JSX.Element {
                           height: dynamicHeight,
                           backgroundColor: isRecording
                             ? idx % 3 === 0
-                              ? BRAND_PALETTE.sageGreen
-                              : BRAND_PALETTE.offWhite
-                            : BRAND_PALETTE.coolGray,
+                              ? BRAND_PALETTE.sandMuted
+                              : BRAND_PALETTE.warmBeige
+                            : BRAND_PALETTE.inkMuted,
                         },
                       ]}
                     />
@@ -622,7 +633,7 @@ export default function JournalScreen(): JSX.Element {
               <TextInput
                 accessibilityLabel={dict.journaling.titlePlaceholder}
                 placeholder={dict.journaling.titlePlaceholder}
-                placeholderTextColor={BRAND_PALETTE.coolGray}
+                placeholderTextColor={BRAND_PALETTE.inkMuted}
                 value={voiceTitle}
                 onChangeText={setVoiceTitle}
                 style={styles.notebookTitleInput}
@@ -688,7 +699,7 @@ export default function JournalScreen(): JSX.Element {
                   ]}
                 >
                   {m === 'all'
-                    ? 'All Tones'
+                    ? dict.journaling.allTones
                     : m === 'positive'
                       ? dict.journaling.moodPositive
                       : m === 'negative'
@@ -700,7 +711,7 @@ export default function JournalScreen(): JSX.Element {
           </View>
 
           <View style={styles.filterPillsRow}>
-            {(['all', 'text', 'voice'] as const).map((t) => (
+            {(['all', 'text', 'voice', 'checkin'] as const).map((t) => (
               <Pressable
                 key={t}
                 accessibilityRole="button"
@@ -716,7 +727,13 @@ export default function JournalScreen(): JSX.Element {
                     typeFilter === t ? styles.filterChipTextActive : null,
                   ]}
                 >
-                  {t === 'all' ? 'All Types' : t === 'voice' ? 'Voice Notes' : 'Written Notes'}
+                  {t === 'all'
+                    ? dict.journaling.allTypes
+                    : t === 'voice'
+                      ? dict.journaling.voiceNotes
+                      : t === 'checkin'
+                        ? dict.journaling.checkInFilter
+                        : dict.journaling.writtenNotes}
                 </Text>
               </Pressable>
             ))}
@@ -751,7 +768,13 @@ export default function JournalScreen(): JSX.Element {
                     <View style={styles.timelineCardTop}>
                       <View style={styles.timelineTypeBadge}>
                         <AppIcon
-                          name={entry.entryType === 'voice' ? 'waveform' : 'notebook'}
+                          name={
+                            isConversationJournalEntry(entry)
+                              ? 'message'
+                              : entry.entryType === 'voice'
+                                ? 'waveform'
+                                : 'notebook'
+                          }
                           size={14}
                           color={BRAND_PALETTE.deepNavy}
                         />
@@ -799,18 +822,20 @@ const styles = StyleSheet.create({
   modeSwitcherBar: {
     flexDirection: 'row',
     backgroundColor: BRAND_PALETTE.warmBeige,
-    borderRadius: BORDER_RADIUS.pill,
-    padding: 4,
-    gap: 4,
+    borderRadius: BORDER_RADIUS.xl,
+    padding: SPACING.xs,
+    gap: SPACING.xs,
   },
   modeTab: {
     flex: 1,
-    flexDirection: 'row',
+    minWidth: 0,
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: BORDER_RADIUS.pill,
+    gap: 10,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.xs,
+    borderRadius: BORDER_RADIUS.lg,
   },
   modeTabActive: {
     backgroundColor: BRAND_PALETTE.deepNavy,
@@ -818,15 +843,16 @@ const styles = StyleSheet.create({
   modeTabText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
     color: BRAND_PALETTE.deepNavy,
+    textAlign: 'center',
   },
   modeTabTextActive: {
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   notebookStack: {
     gap: SPACING.md,
   },
   notebookSheet: {
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.warmBeige,
     borderRadius: BORDER_RADIUS.xl,
     borderWidth: 1.5,
     borderColor: BRAND_PALETTE.warmBeige,
@@ -840,7 +866,7 @@ const styles = StyleSheet.create({
   },
   notebookDateStamp: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
     textTransform: 'uppercase',
   },
   encryptionTag: {
@@ -908,12 +934,12 @@ const styles = StyleSheet.create({
   },
   voskChipText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
     fontSize: 10,
   },
   voiceClockText: {
     ...TYPOGRAPHY_SCALE.sectionHeading,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   waveformVisualizerBox: {
     height: 92,
@@ -967,13 +993,13 @@ const styles = StyleSheet.create({
     color: BRAND_PALETTE.deepNavy,
   },
   filterChipTextActive: {
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   entriesList: {
     gap: SPACING.sm,
   },
   timelineEntryCard: {
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.warmBeige,
     borderRadius: BORDER_RADIUS.lg,
     borderWidth: 1,
     borderColor: BRAND_PALETTE.warmBeige,
@@ -992,7 +1018,7 @@ const styles = StyleSheet.create({
   },
   timelineDateText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   timelineCardTitle: {
     ...TYPOGRAPHY_SCALE.cardTitle,
@@ -1010,7 +1036,7 @@ const styles = StyleSheet.create({
   },
   detailDateText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   detailHeading: {
     ...TYPOGRAPHY_SCALE.sectionHeading,

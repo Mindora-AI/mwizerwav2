@@ -41,12 +41,12 @@ import {
   SentimentDistributionChart,
 } from '../../src/shared/components/MoodCharts.tsx';
 import { useAppStore } from '../../src/shared/hooks/useAppStore.ts';
-import {
+import { 
   BORDER_RADIUS,
   BRAND_PALETTE,
+  FONT_FAMILIES,
   SPACING,
-  TYPOGRAPHY_SCALE,
-} from '../../src/shared/theme/tokens.ts';
+  TYPOGRAPHY_SCALE } from '../../src/shared/theme/tokens.ts';
 
 export default function InsightsAndReportsScreen(): JSX.Element {
   const { state, dict, store } = useAppStore();
@@ -67,9 +67,8 @@ export default function InsightsAndReportsScreen(): JSX.Element {
     language: lang,
   });
 
-  // Derive non-clinical insight metrics from real local records
   const activeDaysCount = analytics.dailyTrend.length;
-  let dominantSentimentSummary = 'No entries recorded yet';
+  let dominantSentimentSummary = dict.insights.noEntriesYet;
   if (analytics.totalEntries > 0) {
     const { positiveCount, neutralCount, negativeCount } = analytics.distribution;
     if (positiveCount >= neutralCount && positiveCount >= negativeCount) {
@@ -126,16 +125,15 @@ export default function InsightsAndReportsScreen(): JSX.Element {
 
   return (
     <ScreenContainer
-      overline="NON-CLINICAL EMOTIONAL ANALYTICS"
+      overline={dict.common.nonClinicalBadge}
       title={dict.insights.screenTitle}
-      subtitle={dict.common.nonClinicalBadge}
+      subtitle={dict.insights.nonClinicalReminder}
       emergencyLabel={dict.navigation.emergency114}
       onPressEmergency114={() => setEmergencyModalVisible(true)}
       offlineBadgeLabel={dict.common.offlineReadyBadge}
     >
       <NonClinicalBanner message={dict.insights.nonClinicalReminder} />
 
-      {/* Period Selector Pills */}
       <View style={styles.periodSelectorBar}>
         {(
           [
@@ -169,34 +167,28 @@ export default function InsightsAndReportsScreen(): JSX.Element {
         })}
       </View>
 
-      {/* 6.4 Non-Clinical Mood Insight Cards (Real Data Only) */}
       <View style={styles.insightCardsRow}>
         <View style={styles.insightMetricCard}>
-          <Text style={styles.insightOverline}>ENTRIES</Text>
+          <Text style={styles.insightOverline}>{dict.insights.entriesLabel}</Text>
           <Text style={styles.insightBigValue}>{analytics.totalEntries}</Text>
-          <Text style={styles.insightSubtext}>In selected period</Text>
         </View>
 
         <View style={styles.insightMetricCard}>
-          <Text style={styles.insightOverline}>ACTIVE DAYS</Text>
+          <Text style={styles.insightOverline}>{dict.insights.activeDays}</Text>
           <Text style={styles.insightBigValue}>{activeDaysCount}</Text>
-          <Text style={styles.insightSubtext}>Days with reflections</Text>
         </View>
 
         <View style={styles.insightMetricCard}>
-          <Text style={styles.insightOverline}>FREQUENT TONE</Text>
+          <Text style={styles.insightOverline}>{dict.insights.frequentTone}</Text>
           <Text style={styles.insightToneValue} numberOfLines={2}>
             {dominantSentimentSummary}
           </Text>
-          <Text style={styles.insightSubtext}>Approximate indicator</Text>
         </View>
       </View>
 
-      {/* 6.1 Mood Trend Time-Series Chart */}
       <GlassFocalCard>
         <View style={styles.cardHeaderRow}>
-          <View>
-            <Text style={styles.sectionLabel}>TIME-SERIES ACTIVITY & TONE</Text>
+          <View style={styles.cardHeaderText}>
             <Text style={styles.cardHeading}>{dict.insights.activityHistoryHeading}</Text>
           </View>
           <AppIcon name="chart-line" size={18} color={BRAND_PALETTE.deepNavy} />
@@ -209,11 +201,9 @@ export default function InsightsAndReportsScreen(): JSX.Element {
         />
       </GlassFocalCard>
 
-      {/* 6.2 Sentiment Distribution Breakdown */}
       <OutlinedEditorialCard>
         <View style={styles.cardHeaderRow}>
-          <View>
-            <Text style={styles.sectionLabel}>SENTIMENT BREAKDOWN</Text>
+          <View style={styles.cardHeaderText}>
             <Text style={styles.cardHeading}>{dict.insights.distributionHeading}</Text>
           </View>
           <AppIcon name="sparkles" size={18} color={BRAND_PALETTE.deepNavy} />
@@ -228,12 +218,10 @@ export default function InsightsAndReportsScreen(): JSX.Element {
         />
       </OutlinedEditorialCard>
 
-      {/* 6.3 28-Day Mood Calendar Grid */}
       <WarmSurfaceCard>
         <View style={styles.cardHeaderRow}>
-          <View>
-            <Text style={styles.sectionLabel}>28-DAY MOOD CALENDAR</Text>
-            <Text style={styles.cardHeading}>Tap a day to view entries</Text>
+          <View style={styles.cardHeaderText}>
+            <Text style={styles.cardHeading}>{dict.insights.tapDayHint}</Text>
           </View>
           <AppIcon name="calendar" size={18} color={BRAND_PALETTE.deepNavy} />
         </View>
@@ -277,7 +265,7 @@ export default function InsightsAndReportsScreen(): JSX.Element {
             <Text style={styles.navyOverline}>LOCAL EXPORT</Text>
             <Text style={styles.navyHeading}>{dict.reports.screenTitle}</Text>
           </View>
-          <AppIcon name="share" size={20} color={BRAND_PALETTE.offWhite} />
+          <AppIcon name="share" size={20} color={BRAND_PALETTE.warmBeige} />
         </View>
         <Text style={styles.navyBodyText}>{dict.reports.explicitSelectionNotice}</Text>
 
@@ -330,7 +318,7 @@ export default function InsightsAndReportsScreen(): JSX.Element {
         <TextInput
           accessibilityLabel={dict.reports.userNotesPlaceholder}
           placeholder={dict.reports.userNotesPlaceholder}
-          placeholderTextColor={BRAND_PALETTE.coolGray}
+          placeholderTextColor={BRAND_PALETTE.inkMuted}
           value={userReportNotes}
           onChangeText={setUserReportNotes}
           multiline
@@ -410,7 +398,7 @@ const styles = StyleSheet.create({
     color: BRAND_PALETTE.deepNavy,
   },
   periodPillTextActive: {
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   insightCardsRow: {
     flexDirection: 'row',
@@ -427,7 +415,7 @@ const styles = StyleSheet.create({
   insightOverline: {
     ...TYPOGRAPHY_SCALE.smallLabel,
     fontSize: 9,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   insightBigValue: {
     ...TYPOGRAPHY_SCALE.pageHeading,
@@ -449,17 +437,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: SPACING.xs,
   },
-  sectionLabel: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.coolGray,
-    letterSpacing: 1.0,
+  cardHeaderText: {
+    flex: 1,
+    paddingRight: SPACING.sm,
   },
   cardHeading: {
     ...TYPOGRAPHY_SCALE.cardTitle,
     color: BRAND_PALETTE.deepNavy,
   },
   calendarDayDetailBox: {
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.warmBeige,
     borderRadius: BORDER_RADIUS.md,
     padding: SPACING.md,
     marginTop: SPACING.xs,
@@ -483,15 +470,15 @@ const styles = StyleSheet.create({
   },
   captionText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   navyOverline: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.sageGreen,
+    color: BRAND_PALETTE.sandMuted,
   },
   navyHeading: {
     ...TYPOGRAPHY_SCALE.sectionHeading,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   navyBodyText: {
     ...TYPOGRAPHY_SCALE.secondary,
@@ -502,7 +489,7 @@ const styles = StyleSheet.create({
   },
   excerptSelectionHeading: {
     ...TYPOGRAPHY_SCALE.label,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   excerptCheckboxRow: {
     flexDirection: 'row',
@@ -515,8 +502,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(230, 221, 210, 0.25)',
   },
   excerptCheckboxRowActive: {
-    borderColor: BRAND_PALETTE.sageGreen,
-    backgroundColor: 'rgba(107, 175, 123, 0.18)',
+    borderColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: 'rgba(245, 240, 232, 0.16)',
   },
   checkboxSquare: {
     width: 20,
@@ -528,23 +515,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   checkboxSquareChecked: {
-    backgroundColor: BRAND_PALETTE.sageGreen,
-    borderColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.sandMuted,
+    borderColor: BRAND_PALETTE.sandMuted,
   },
   excerptTextCol: {
     flex: 1,
   },
   excerptRowTitle: {
     ...TYPOGRAPHY_SCALE.secondary,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   excerptRowDate: {
     ...TYPOGRAPHY_SCALE.smallLabel,
     fontSize: 10,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   reportNotesInput: {
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.warmBeige,
     color: BRAND_PALETTE.deepNavy,
     borderRadius: BORDER_RADIUS.md,
     padding: SPACING.md,
@@ -552,7 +539,7 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY_SCALE.body,
   },
   reportPreviewCard: {
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.warmBeige,
     borderRadius: BORDER_RADIUS.md,
     padding: SPACING.md,
     gap: SPACING.xs,
@@ -564,15 +551,15 @@ const styles = StyleSheet.create({
   reportPreviewUri: {
     ...TYPOGRAPHY_SCALE.smallLabel,
     fontSize: 10,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   shareSuccessText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.sageGreen,
-    fontWeight: '600',
+    fontFamily: FONT_FAMILIES.displaySemibold,
+    color: BRAND_PALETTE.sandMuted,
   },
   navyFooterCaption: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
 });

@@ -14,6 +14,20 @@ import {
   type JournalEntryRecord,
 } from '../database/repositories/journalRepository.ts';
 import { BiometricLockService } from '../features/authentication/biometricAuthService.ts';
+import {
+  createLocalCommunityPost,
+  SEEDED_COMMUNITY_POSTS,
+  type CommunityPost,
+} from '../features/community/communityFeedService.ts';
+import {
+  formatConversationJournalContent,
+  toExerciseRecommendation,
+} from '../features/conversation/conversationService.ts';
+import {
+  createConversationId,
+  type ConversationMessage,
+  type ConversationMessageSource,
+} from '../features/conversation/conversationTypes.ts';
 import { EmergencySupportService } from '../features/emergency-support/emergencySupportService.ts';
 import { TherapistDirectoryService } from '../features/therapist-directory/therapistDirectoryService.ts';
 import {
@@ -21,10 +35,16 @@ import {
   type SupportedLanguage,
   type TranslationDictionary,
 } from '../localization/index.ts';
+import { CompanionApiClient } from '../services/api/companionApiClient.ts';
+import { PlaceholderConversationResponder } from '../services/ai/placeholderConversationResponder.ts';
 import {
   DeterministicMockSentimentAnalyzer,
   type SentimentLabel,
 } from '../services/ai/sentimentAnalyzer.ts';
+import {
+  PlaceholderSpeechToText,
+  PlaceholderTextToSpeech,
+} from '../services/audio/speechInterface.ts';
 import { VoiceJournalService } from '../services/audio/voiceRecorderService.ts';
 import { WeeklyPdfReportService } from '../services/export/weeklyPdfReportService.ts';
 
@@ -40,6 +60,14 @@ export interface AppGlobalState {
   readonly todayQuickMood: SentimentLabel | null;
   readonly entries: readonly JournalEntryRecord[];
   readonly isDbReady: boolean;
+  readonly conversationSessionId: string;
+  readonly conversationJournalEntryId: string | null;
+  readonly conversationMessages: readonly ConversationMessage[];
+  readonly isAssistantTyping: boolean;
+  readonly voiceReplyEnabled: boolean;
+  readonly isListening: boolean;
+  readonly isSpeaking: boolean;
+  readonly communityPosts: readonly CommunityPost[];
 }
 
 type StateListener = (state: AppGlobalState) => void;
@@ -54,6 +82,10 @@ export class MwizerwaAppStore {
   public readonly therapistDirectory: TherapistDirectoryService;
   public readonly emergencyService: EmergencySupportService;
   public readonly biometricService: BiometricLockService;
+  public readonly conversationResponder: PlaceholderConversationResponder;
+  public readonly speechToText: PlaceholderSpeechToText;
+  public readonly textToSpeech: PlaceholderTextToSpeech;
+  public readonly companionApi: CompanionApiClient;
 
   private state: AppGlobalState = {
     language: 'rw',
@@ -67,6 +99,14 @@ export class MwizerwaAppStore {
     todayQuickMood: null,
     entries: [],
     isDbReady: false,
+    conversationSessionId: createConversationId('convo'),
+    conversationJournalEntryId: null,
+    conversationMessages: [],
+    isAssistantTyping: false,
+    voiceReplyEnabled: false,
+    isListening: false,
+    isSpeaking: false,
+    communityPosts: SEEDED_COMMUNITY_POSTS,
   };
 
   private readonly listeners = new Set<StateListener>();
@@ -89,6 +129,14 @@ export class MwizerwaAppStore {
     this.therapistDirectory = new TherapistDirectoryService();
     this.emergencyService = new EmergencySupportService();
     this.biometricService = new BiometricLockService(this.keyManager);
+    this.conversationResponder = new PlaceholderConversationResponder();
+    this.speechToText = new PlaceholderSpeechToText();
+    this.textToSpeech = new PlaceholderTextToSpeech();
+    // Offline-first: leave transport null until the AI/backend engineer injects FetchHttpTransport.
+    this.companionApi = new CompanionApiClient({
+      baseUrl: 'https://api.mwizerwa.rw',
+      transport: null,
+    });
   }
 
   public async ensureInitialized(): Promise<void> {
@@ -242,8 +290,201 @@ export class MwizerwaAppStore {
       ...this.state,
       entries: [],
       todayQuickMood: null,
+      conversationMessages: [],
+      conversationJournalEntryId: null,
+      conversationSessionId: createConversationId('convo'),
     };
     this.emit();
+  }
+
+  public setVoiceReplyEnabled(enabled: boolean): void {
+    if (!enabled) {
+      this.textToSpeech.stop();
+    }
+    this.state = {
+      ...this.state,
+      voiceReplyEnabled: enabled,
+      isSpeaking: enabled ? this.state.isSpeaking : false,
+    };
+    this.emit();
+  }
+
+  public startNewConversation(): void {
+    this.textToSpeech.stop();
+    this.speechToText.cancel();
+    this.state = {
+      ...this.state,
+      conversationSessionId: createConversationId('convo'),
+      conversationJournalEntryId: null,
+      conversationMessages: [],
+      isAssistantTyping: false,
+      isListening: false,
+      isSpeaking: false,
+    };
+    this.emit();
+  }
+
+  public addLocalCommunityPost(body: string): CommunityPost {
+    const post = createLocalCommunityPost({
+      body,
+      language: this.state.language,
+    });
+    this.state = {
+      ...this.state,
+      communityPosts: [post, ...this.state.communityPosts],
+    };
+    this.emit();
+    return post;
+  }
+
+  public async startVoiceCapture(): Promise<void> {
+    await this.speechToText.start(this.state.language);
+    this.state = { ...this.state, isListening: true };
+    this.emit();
+  }
+
+  public async stopVoiceCapture(): Promise<{ transcript: string; isPlaceholder: boolean }> {
+    const result = await this.speechToText.stop();
+    this.state = { ...this.state, isListening: false };
+    this.emit();
+    return {
+      transcript: result.transcript,
+      isPlaceholder: result.isPlaceholder,
+    };
+  }
+
+  public cancelVoiceCapture(): void {
+    this.speechToText.cancel();
+    this.state = { ...this.state, isListening: false };
+    this.emit();
+  }
+
+  public async sendConversationMessage(
+    rawText: string,
+    source: ConversationMessageSource = 'typed',
+  ): Promise<ConversationMessage | null> {
+    const content = rawText.trim();
+    if (content.length === 0) {
+      return null;
+    }
+
+    const userMessage: ConversationMessage = {
+      id: createConversationId('msg'),
+      role: 'user',
+      content,
+      createdAt: new Date().toISOString(),
+      status: 'ready',
+      source,
+      recommendation: null,
+      sentimentPlaceholder: null,
+      isPlaceholderReply: false,
+    };
+
+    this.state = {
+      ...this.state,
+      conversationMessages: [...this.state.conversationMessages, userMessage],
+      isAssistantTyping: true,
+    };
+    this.emit();
+
+    try {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 220);
+      });
+      const reply = await this.conversationResponder.respond({
+        message: content,
+        language: this.state.language,
+        sessionId: this.state.conversationSessionId,
+        history: this.state.conversationMessages,
+      });
+
+      const assistantMessage: ConversationMessage = {
+        id: createConversationId('msg'),
+        role: 'assistant',
+        content: reply.replyText,
+        createdAt: new Date().toISOString(),
+        status: 'ready',
+        source,
+        recommendation: toExerciseRecommendation(reply.recommendedExercise),
+        sentimentPlaceholder: reply.sentimentPlaceholder,
+        isPlaceholderReply: reply.isPlaceholder,
+      };
+
+      const nextMessages = [...this.state.conversationMessages, assistantMessage];
+      this.state = {
+        ...this.state,
+        conversationMessages: nextMessages,
+        isAssistantTyping: false,
+      };
+      this.emit();
+
+      await this.persistConversationToJournal(nextMessages, reply.sentimentPlaceholder);
+
+      if (this.state.voiceReplyEnabled) {
+        this.state = { ...this.state, isSpeaking: true };
+        this.emit();
+        try {
+          await this.textToSpeech.speak(assistantMessage.content, this.state.language);
+        } finally {
+          this.state = { ...this.state, isSpeaking: false };
+          this.emit();
+        }
+      }
+
+      return assistantMessage;
+    } catch {
+      this.state = { ...this.state, isAssistantTyping: false };
+      this.emit();
+      return null;
+    }
+  }
+
+  private async persistConversationToJournal(
+    messages: readonly ConversationMessage[],
+    sentimentPlaceholder: SentimentLabel,
+  ): Promise<void> {
+    const dict = this.getTranslations();
+    const content = formatConversationJournalContent({
+      messages,
+      userLabel: dict.conversation.userLabel,
+      assistantLabel: dict.conversation.assistantLabel,
+    });
+    if (!content) {
+      return;
+    }
+
+    try {
+      if (this.state.conversationJournalEntryId) {
+        await this.updateJournalEntry(this.state.conversationJournalEntryId, {
+          title: dict.conversation.journalTitle,
+          content,
+          userMoodTag: sentimentPlaceholder,
+          isDraft: false,
+        });
+      } else {
+        const created = await this.createJournalEntry({
+          entryType: 'text',
+          title: dict.conversation.journalTitle,
+          content,
+          language: this.state.language,
+          userMoodTag: sentimentPlaceholder,
+        });
+        this.state = {
+          ...this.state,
+          conversationJournalEntryId: created.id,
+        };
+        this.emit();
+        void this.companionApi
+          .acknowledgeJournalSave({
+            clientEntryId: created.id,
+            language: this.state.language,
+            entryType: 'text',
+          })
+          .catch(() => undefined);
+      }
+    } catch {
+      // Journal persistence must never block the visible conversation.
+    }
   }
 }
 

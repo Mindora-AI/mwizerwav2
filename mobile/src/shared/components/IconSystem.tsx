@@ -39,6 +39,11 @@ export type MwizerwaIconName =
   | 'pause'
   | 'stop'
   | 'sparkles'
+  | 'message'
+  | 'mic'
+  | 'speaker'
+  | 'send'
+  | 'users'
   | 'mood-calm'
   | 'mood-steady'
   | 'mood-heavy';
@@ -670,6 +675,173 @@ export const AppIcon: FC<AppIconProps> = ({
               borderTopLeftRadius: size,
               borderTopRightRadius: size,
               marginTop: 4,
+            }}
+          />
+        </View>
+      );
+
+    case 'message':
+      return (
+        <View style={[styles.box, { width: size, height: size }]}>
+          <View
+            style={{
+              width: Math.round(size * 0.78),
+              height: Math.round(size * 0.56),
+              borderWidth: stroke,
+              borderColor: color,
+              borderRadius: 5,
+            }}
+          />
+          <View
+            style={{
+              width: Math.round(size * 0.22),
+              height: Math.round(size * 0.22),
+              borderLeftWidth: stroke,
+              borderBottomWidth: stroke,
+              borderColor: color,
+              position: 'absolute',
+              bottom: Math.round(size * 0.08),
+              left: Math.round(size * 0.22),
+              transform: [{ rotate: '-40deg' }],
+            }}
+          />
+        </View>
+      );
+
+    case 'mic':
+      return (
+        <View style={[styles.box, { width: size, height: size }]}>
+          <View
+            style={{
+              width: Math.round(size * 0.32),
+              height: Math.round(size * 0.48),
+              borderWidth: stroke,
+              borderColor: color,
+              borderRadius: 8,
+              marginBottom: 2,
+            }}
+          />
+          <View
+            style={{
+              width: Math.round(size * 0.5),
+              height: Math.round(size * 0.22),
+              borderWidth: stroke,
+              borderTopWidth: 0,
+              borderColor: color,
+              borderBottomLeftRadius: 10,
+              borderBottomRightRadius: 10,
+            }}
+          />
+          <View
+            style={{
+              width: stroke,
+              height: Math.round(size * 0.12),
+              backgroundColor: color,
+              marginTop: 1,
+            }}
+          />
+        </View>
+      );
+
+    case 'speaker':
+      return (
+        <View style={[styles.box, { width: size, height: size, flexDirection: 'row', gap: 2 }]}>
+          <View
+            style={{
+              width: Math.round(size * 0.28),
+              height: Math.round(size * 0.28),
+              backgroundColor: color,
+              borderRadius: 2,
+            }}
+          />
+          <View
+            style={{
+              width: 0,
+              height: 0,
+              borderTopWidth: Math.round(size * 0.22),
+              borderBottomWidth: Math.round(size * 0.22),
+              borderRightWidth: Math.round(size * 0.26),
+              borderTopColor: 'transparent',
+              borderBottomColor: 'transparent',
+              borderRightColor: color,
+            }}
+          />
+          <View
+            style={{
+              width: Math.round(size * 0.18),
+              height: Math.round(size * 0.18),
+              borderRightWidth: stroke,
+              borderColor: color,
+              borderRadius: 8,
+            }}
+          />
+        </View>
+      );
+
+    case 'send':
+      return (
+        <View style={[styles.box, { width: size, height: size }]}>
+          <View
+            style={{
+              width: Math.round(size * 0.62),
+              height: stroke,
+              backgroundColor: color,
+            }}
+          />
+          <View
+            style={{
+              width: Math.round(size * 0.28),
+              height: Math.round(size * 0.28),
+              borderTopWidth: stroke,
+              borderRightWidth: stroke,
+              borderColor: color,
+              position: 'absolute',
+              right: Math.round(size * 0.16),
+              transform: [{ rotate: '45deg' }],
+            }}
+          />
+        </View>
+      );
+
+    case 'users':
+      return (
+        <View style={[styles.box, { width: size, height: size }]}>
+          <View
+            style={{
+              width: Math.round(size * 0.34),
+              height: Math.round(size * 0.34),
+              borderRadius: size,
+              borderWidth: stroke,
+              borderColor: color,
+              position: 'absolute',
+              top: Math.round(size * 0.08),
+              left: Math.round(size * 0.14),
+            }}
+          />
+          <View
+            style={{
+              width: Math.round(size * 0.28),
+              height: Math.round(size * 0.28),
+              borderRadius: size,
+              borderWidth: stroke,
+              borderColor: color,
+              position: 'absolute',
+              top: Math.round(size * 0.14),
+              right: Math.round(size * 0.1),
+            }}
+          />
+          <View
+            style={{
+              width: Math.round(size * 0.5),
+              height: Math.round(size * 0.28),
+              borderWidth: stroke,
+              borderBottomWidth: 0,
+              borderColor: color,
+              borderTopLeftRadius: 10,
+              borderTopRightRadius: 10,
+              position: 'absolute',
+              bottom: Math.round(size * 0.08),
+              left: Math.round(size * 0.08),
             }}
           />
         </View>

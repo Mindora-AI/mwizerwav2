@@ -1,13 +1,6 @@
 /**
- * Mwizerwa AI — Premium Futuristic Editorial Design System (Section 2.4).
- *
- * Uses strictly the 6 supplied Mwizerwa brand colors:
- * - Off White:   #F8F7F4 (Main background)
- * - Deep Navy:   #0A2239 (Primary text, navigation, strong surfaces)
- * - Warm Beige:  #E6DDD2 (Warm surfaces and secondary panels)
- * - Sage Green:  #6BAF7B (Positive emotional indicators)
- * - Soft Orange: #F2994A (Attention and highlights)
- * - Cool Gray:   #94A3B8 (Secondary information)
+ * Mwizerwa AI — Calm glass design system.
+ * Navy canvas · frosted beige glass · Clash Display headings · system body.
  */
 
 import type { FC, ReactNode } from 'react';
@@ -24,6 +17,7 @@ import type { SentimentLabel } from '../../services/ai/sentimentAnalyzer.ts';
 import {
   BORDER_RADIUS,
   BRAND_PALETTE,
+  FONT_FAMILIES,
   SELECTIVE_GLASS_SURFACES,
   SEMANTIC_COLORS,
   SHADOWS,
@@ -41,6 +35,14 @@ export interface ScreenContainerProps {
   readonly offlineBadgeLabel?: string;
   readonly rightActionIcon?: MwizerwaIconName;
   readonly onPressRightAction?: () => void;
+  readonly trailingActions?: ReadonlyArray<{
+    readonly icon: MwizerwaIconName;
+    readonly onPress: () => void;
+    readonly accessibilityLabel: string;
+  }>;
+  readonly scrollable?: boolean;
+  readonly compact?: boolean;
+  readonly footer?: ReactNode;
   readonly children?: ReactNode;
 }
 
@@ -53,69 +55,109 @@ export const ScreenContainer: FC<ScreenContainerProps> = ({
   offlineBadgeLabel,
   rightActionIcon,
   onPressRightAction,
+  trailingActions,
+  scrollable = true,
+  compact = false,
+  footer,
   children,
-}) => (
-  <SafeAreaView style={styles.safeArea}>
-    <View style={styles.headerContainer}>
-      <View style={styles.topUtilityRow}>
-        <View style={styles.statusChip}>
-          <AppIcon name="shield-check" size={13} color={BRAND_PALETTE.sageGreen} />
-          <Text style={styles.statusChipText}>
-            {offlineBadgeLabel ?? 'SQLCipher Vault'}
-          </Text>
-        </View>
+}) => {
+  const actions =
+    trailingActions ??
+    (rightActionIcon && onPressRightAction
+      ? [
+          {
+            icon: rightActionIcon,
+            onPress: onPressRightAction,
+            accessibilityLabel: rightActionIcon,
+          },
+        ]
+      : []);
 
-        <View style={styles.topUtilityRight}>
-          {rightActionIcon && onPressRightAction ? (
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <View style={[styles.headerContainer, compact ? styles.headerContainerCompact : null]}>
+        <View style={styles.topUtilityRow}>
+          <View style={styles.statusChip}>
+            <AppIcon name="shield-check" size={12} color={BRAND_PALETTE.warmBeige} />
+            <Text style={styles.statusChipText} numberOfLines={1}>
+              {offlineBadgeLabel ?? 'Offline'}
+            </Text>
+          </View>
+
+          <View style={styles.topUtilityRight}>
+            {actions.map((action) => (
+              <Pressable
+                key={action.accessibilityLabel}
+                accessibilityRole="button"
+                accessibilityLabel={action.accessibilityLabel}
+                onPress={action.onPress}
+                style={styles.iconCircleButton}
+              >
+                <AppIcon name={action.icon} size={16} color={BRAND_PALETTE.warmBeige} />
+              </Pressable>
+            ))}
+
             <Pressable
               accessibilityRole="button"
-              onPress={onPressRightAction}
-              style={styles.iconCircleButton}
+              accessibilityLabel={`${emergencyLabel} 114`}
+              onPress={onPressEmergency114}
+              style={styles.emergencyPill}
             >
-              <AppIcon name={rightActionIcon} size={17} color={BRAND_PALETTE.deepNavy} />
+              <AppIcon name="phone" size={12} color={BRAND_PALETTE.warmBeige} />
+              <Text style={styles.emergencyPillText}>114</Text>
             </Pressable>
-          ) : null}
+          </View>
+        </View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${emergencyLabel} Rwanda Mental Health Helpline 114`}
-            onPress={onPressEmergency114}
-            style={styles.emergencyPill}
+        <View style={styles.titleBlock}>
+          {overline ? (
+            <Text style={styles.overlineText} numberOfLines={1}>
+              {overline}
+            </Text>
+          ) : null}
+          <Text
+            accessibilityRole="header"
+            style={compact ? styles.pageTitleCompact : styles.pageTitle}
+            numberOfLines={2}
           >
-            <AppIcon name="phone" size={13} color={BRAND_PALETTE.deepNavy} />
-            <Text style={styles.emergencyPillText}>{emergencyLabel}</Text>
-          </Pressable>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={styles.pageSubtitle} numberOfLines={2}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
       </View>
 
-      <View style={styles.titleBlock}>
-        {overline ? <Text style={styles.overlineText}>{overline}</Text> : null}
-        <Text accessibilityRole="header" style={styles.pageTitle}>
-          {title}
-        </Text>
-        {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
-      </View>
-    </View>
+      {scrollable ? (
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={styles.flexBody}>{children}</View>
+      )}
+      {footer}
+    </SafeAreaView>
+  );
+};
 
-    <ScrollView
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-    >
-      {children}
-    </ScrollView>
-  </SafeAreaView>
+/** Frosted beige glass — primary readable content surface */
+export const GlassFocalCard: FC<{ children?: ReactNode }> = ({ children }) => (
+  <View style={styles.warmCard}>{children}</View>
 );
 
+/** Soft solid beige glass for readable content */
 export const WarmSurfaceCard: FC<{ children?: ReactNode }> = ({ children }) => (
   <View style={styles.warmCard}>{children}</View>
 );
 
-export const GlassFocalCard: FC<{ children?: ReactNode }> = ({ children }) => (
-  <View style={styles.glassFocalCard}>{children}</View>
-);
-
+/** Soft translucent glass on navy — hero / emphasis only */
 export const NavyFeatureCard: FC<{ children?: ReactNode }> = ({ children }) => (
-  <View style={styles.navyCard}>{children}</View>
+  <View style={styles.heroGlassCard}>{children}</View>
 );
 
 export const OutlinedEditorialCard: FC<{ children?: ReactNode }> = ({ children }) => (
@@ -139,20 +181,20 @@ export const PrimaryButton: FC<PrimaryButtonProps> = ({
   disabled = false,
   compact = false,
 }) => {
-  const bgStyle =
-    variant === 'warm'
-      ? styles.btnWarm
-      : variant === 'sage'
-        ? styles.btnSage
-        : variant === 'orange'
-          ? styles.btnOrange
-          : variant === 'outline'
-            ? styles.btnOutline
-            : styles.btnNavy;
+  const resolved =
+    variant === 'sage' ? 'warm' : variant === 'orange' ? 'outline' : variant;
 
-  const isLightText = variant === 'navy';
-  const textStyle = isLightText ? styles.btnTextLight : styles.btnTextNavy;
-  const iconColor = isLightText ? BRAND_PALETTE.offWhite : BRAND_PALETTE.deepNavy;
+  const bgStyle =
+    resolved === 'warm'
+      ? styles.btnWarm
+      : resolved === 'outline'
+        ? styles.btnOutline
+        : styles.btnNavy;
+
+  // navy = deep navy fill; warm = sand/beige fill; outline = ghost
+  const usesNavyInk = resolved === 'warm' || resolved === 'outline';
+  const textStyle = usesNavyInk ? styles.btnTextOnBeige : styles.btnTextOnNavy;
+  const iconColor = usesNavyInk ? BRAND_PALETTE.deepNavy : BRAND_PALETTE.warmBeige;
 
   return (
     <Pressable
@@ -168,8 +210,13 @@ export const PrimaryButton: FC<PrimaryButtonProps> = ({
         disabled ? styles.btnDisabled : styles.btnEnabled,
       ]}
     >
-      {icon ? <AppIcon name={icon} size={16} color={iconColor} /> : null}
-      <Text style={[textStyle, compact ? styles.btnTextCompact : null]}>{label}</Text>
+      {icon ? <AppIcon name={icon} size={15} color={iconColor} /> : null}
+      <Text
+        style={[textStyle, compact ? styles.btnTextCompact : null]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 };
@@ -180,44 +227,37 @@ export const SearchInputField: FC<{
   readonly placeholder: string;
 }> = ({ value, onChangeText, placeholder }) => (
   <View style={styles.searchContainer}>
-    <AppIcon name="search" size={16} color={BRAND_PALETTE.coolGray} />
+    <AppIcon name="search" size={15} color={BRAND_PALETTE.inkMuted} />
     <TextInput
       accessibilityRole="search"
       accessibilityLabel={placeholder}
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
-      placeholderTextColor={BRAND_PALETTE.coolGray}
+      placeholderTextColor={BRAND_PALETTE.inkMuted}
       style={styles.searchInput}
     />
   </View>
 );
+
+const MOOD_EMOJI: Record<Exclude<SentimentLabel, null>, string> = {
+  positive: '🙂',
+  neutral: '😐',
+  negative: '😔',
+};
 
 export const MoodBadge: FC<{
   readonly mood: SentimentLabel | null;
   readonly label: string;
   readonly isMock?: boolean;
 }> = ({ mood, label, isMock }) => {
-  const badgeBg =
-    mood === 'positive'
-      ? SEMANTIC_COLORS.mood.positive
-      : mood === 'negative'
-        ? SEMANTIC_COLORS.mood.negative
-        : SEMANTIC_COLORS.mood.neutral;
-
-  const iconName: MwizerwaIconName =
-    mood === 'positive'
-      ? 'mood-calm'
-      : mood === 'negative'
-        ? 'mood-heavy'
-        : 'mood-steady';
-
+  const tone = mood ?? 'neutral';
   return (
-    <View style={[styles.moodBadge, { backgroundColor: badgeBg }]}>
-      <AppIcon name={iconName} size={13} color={BRAND_PALETTE.deepNavy} />
-      <Text style={styles.moodBadgeText}>
+    <View style={styles.moodBadge}>
+      <Text style={styles.moodEmoji}>{MOOD_EMOJI[tone]}</Text>
+      <Text style={styles.moodBadgeText} numberOfLines={1}>
         {label}
-        {isMock ? ' • Mock' : ''}
+        {isMock ? '' : ''}
       </Text>
     </View>
   );
@@ -232,7 +272,7 @@ export const EditorialEmptyState: FC<{
 }> = ({ icon, title, description, actionLabel, onAction }) => (
   <View style={styles.emptyStateBox}>
     <View style={styles.emptyIconCircle}>
-      <AppIcon name={icon} size={24} color={BRAND_PALETTE.deepNavy} />
+      <AppIcon name={icon} size={22} color={BRAND_PALETTE.deepNavy} />
     </View>
     <Text style={styles.emptyStateTitle}>{title}</Text>
     <Text style={styles.emptyStateBody}>{description}</Text>
@@ -246,7 +286,7 @@ export const EditorialEmptyState: FC<{
 
 export const NonClinicalBanner: FC<{ readonly message: string }> = ({ message }) => (
   <View accessibilityRole="summary" style={styles.disclaimerBox}>
-    <AppIcon name="shield-check" size={16} color={BRAND_PALETTE.deepNavy} />
+    <AppIcon name="shield-check" size={14} color={BRAND_PALETTE.warmBeige} />
     <Text style={styles.disclaimerText}>{message}</Text>
   </View>
 );
@@ -292,8 +332,8 @@ export const Emergency114ConfirmationModal: FC<{
     <View style={styles.modalBackdrop}>
       <View style={styles.modalSurface}>
         <View style={styles.modalHeaderBadge}>
-          <AppIcon name="phone" size={20} color={BRAND_PALETTE.deepNavy} />
-          <Text style={styles.modalHotLineNumber}>114 • RWANDA RBC HELPLINE</Text>
+          <AppIcon name="phone" size={18} color={BRAND_PALETTE.deepNavy} />
+          <Text style={styles.modalHotLineNumber}>114</Text>
         </View>
         <Text accessibilityRole="header" style={styles.modalTitle}>
           {title}
@@ -309,7 +349,7 @@ export const Emergency114ConfirmationModal: FC<{
             label={confirmLabel}
             icon="phone"
             onPress={onConfirmCall}
-            variant="orange"
+            variant="navy"
           />
           <PrimaryButton label={cancelLabel} onPress={onCancel} variant="warm" />
         </View>
@@ -321,42 +361,58 @@ export const Emergency114ConfirmationModal: FC<{
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: SEMANTIC_COLORS.background.canvas,
   },
   headerContainer: {
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SPACING.xl,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.md,
+    gap: SPACING.md,
+  },
+  headerContainerCompact: {
+    paddingBottom: SPACING.sm,
     gap: SPACING.sm,
+  },
+  flexBody: {
+    flex: 1,
+    minHeight: 0,
   },
   topUtilityRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: SPACING.sm,
   },
   topUtilityRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+    flexShrink: 0,
   },
   statusChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    maxWidth: '48%',
+    backgroundColor: SEMANTIC_COLORS.background.glassOverlay,
+    borderWidth: 1,
+    borderColor: SEMANTIC_COLORS.border.glassLight,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: BORDER_RADIUS.pill,
   },
   statusChipText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.deepNavy,
+    color: SEMANTIC_COLORS.text.secondary,
+    flexShrink: 1,
   },
   iconCircleButton: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: SEMANTIC_COLORS.background.glassOverlay,
+    borderWidth: 1,
+    borderColor: SEMANTIC_COLORS.border.glassLight,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -364,42 +420,45 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: BRAND_PALETTE.softOrange,
+    backgroundColor: SEMANTIC_COLORS.background.glassOverlay,
+    borderWidth: 1,
+    borderColor: SEMANTIC_COLORS.border.muted,
     paddingHorizontal: SPACING.md,
     paddingVertical: 7,
     borderRadius: BORDER_RADIUS.pill,
   },
   emergencyPillText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.deepNavy,
-    fontWeight: '700',
+    fontFamily: FONT_FAMILIES.displaySemibold,
+    color: BRAND_PALETTE.warmBeige,
   },
   titleBlock: {
-    marginTop: 2,
+    gap: 4,
   },
   overlineText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.coolGray,
+    color: SEMANTIC_COLORS.text.secondary,
     textTransform: 'uppercase',
-    marginBottom: 2,
   },
   pageTitle: {
     ...TYPOGRAPHY_SCALE.pageHeading,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.warmBeige,
+  },
+  pageTitleCompact: {
+    ...TYPOGRAPHY_SCALE.sectionHeading,
+    color: BRAND_PALETTE.warmBeige,
   },
   pageSubtitle: {
     ...TYPOGRAPHY_SCALE.secondary,
-    color: BRAND_PALETTE.coolGray,
-    marginTop: 4,
+    color: SEMANTIC_COLORS.text.secondary,
   },
   scrollContent: {
-    paddingHorizontal: SPACING.lg,
-    paddingBottom: 112,
-    gap: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: 120,
+    gap: SPACING.lg,
   },
   warmCard: {
-    backgroundColor: BRAND_PALETTE.warmBeige,
-    borderRadius: BORDER_RADIUS.lg,
+    ...SELECTIVE_GLASS_SURFACES.solidGlass,
     padding: SPACING.lg,
     gap: SPACING.sm,
   },
@@ -408,18 +467,18 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     gap: SPACING.sm,
   },
-  navyCard: {
-    backgroundColor: BRAND_PALETTE.deepNavy,
+  heroGlassCard: {
+    backgroundColor: 'rgba(245, 240, 232, 0.16)',
+    borderColor: 'rgba(245, 240, 232, 0.28)',
+    borderWidth: 1,
     borderRadius: BORDER_RADIUS.xl,
     padding: SPACING.xl,
     gap: SPACING.md,
     ...SHADOWS.subtle,
   },
   outlinedCard: {
-    backgroundColor: BRAND_PALETTE.offWhite,
+    ...SELECTIVE_GLASS_SURFACES.solidGlass,
     borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: BRAND_PALETTE.warmBeige,
     padding: SPACING.lg,
     gap: SPACING.sm,
   },
@@ -431,6 +490,7 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     paddingHorizontal: SPACING.lg,
     borderRadius: BORDER_RADIUS.md,
+    maxWidth: '100%',
   },
   btnCompact: {
     paddingVertical: 9,
@@ -443,30 +503,24 @@ const styles = StyleSheet.create({
   btnWarm: {
     backgroundColor: BRAND_PALETTE.warmBeige,
   },
-  btnSage: {
-    backgroundColor: BRAND_PALETTE.sageGreen,
-  },
-  btnOrange: {
-    backgroundColor: BRAND_PALETTE.softOrange,
-  },
   btnOutline: {
-    backgroundColor: BRAND_PALETTE.offWhite,
-    borderWidth: 1.5,
-    borderColor: BRAND_PALETTE.deepNavy,
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: 'rgba(10, 37, 64, 0.18)',
   },
   btnEnabled: {
     opacity: 1,
   },
   btnDisabled: {
-    opacity: 0.48,
+    opacity: 0.42,
   },
-  btnTextLight: {
-    ...TYPOGRAPHY_SCALE.button,
-    color: BRAND_PALETTE.offWhite,
-  },
-  btnTextNavy: {
+  btnTextOnBeige: {
     ...TYPOGRAPHY_SCALE.button,
     color: BRAND_PALETTE.deepNavy,
+  },
+  btnTextOnNavy: {
+    ...TYPOGRAPHY_SCALE.button,
+    color: BRAND_PALETTE.warmBeige,
   },
   btnTextCompact: {
     ...TYPOGRAPHY_SCALE.label,
@@ -475,12 +529,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: 'rgba(245, 240, 232, 0.94)',
     borderWidth: 1,
-    borderColor: BRAND_PALETTE.warmBeige,
+    borderColor: 'rgba(245, 240, 232, 0.55)',
     borderRadius: BORDER_RADIUS.pill,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   searchInput: {
     flex: 1,
@@ -493,31 +547,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
+    maxWidth: '100%',
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: BORDER_RADIUS.pill,
+    backgroundColor: BRAND_PALETTE.sandMuted,
+  },
+  moodEmoji: {
+    fontSize: 13,
   },
   moodBadgeText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
     color: BRAND_PALETTE.deepNavy,
-    fontWeight: '600',
+    flexShrink: 1,
   },
   emptyStateBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: SPACING.xl,
+    paddingVertical: SPACING.xxl,
     paddingHorizontal: SPACING.lg,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: 'rgba(245, 240, 232, 0.94)',
     borderRadius: BORDER_RADIUS.xl,
     borderWidth: 1,
-    borderColor: BRAND_PALETTE.warmBeige,
+    borderColor: 'rgba(245, 240, 232, 0.55)',
     gap: SPACING.sm,
   },
   emptyIconCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 4,
@@ -529,50 +588,54 @@ const styles = StyleSheet.create({
   },
   emptyStateBody: {
     ...TYPOGRAPHY_SCALE.secondary,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
     textAlign: 'center',
   },
   emptyActionWrap: {
     marginTop: SPACING.sm,
+    width: '100%',
   },
   disclaimerBox: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: SPACING.sm,
-    backgroundColor: BRAND_PALETTE.warmBeige,
-    borderLeftWidth: 3,
-    borderColor: BRAND_PALETTE.deepNavy,
+    backgroundColor: SEMANTIC_COLORS.background.glassOverlay,
+    borderWidth: 1,
+    borderColor: SEMANTIC_COLORS.border.glassLight,
     padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.sm,
+    borderRadius: BORDER_RADIUS.md,
   },
   disclaimerText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.deepNavy,
+    color: SEMANTIC_COLORS.text.secondary,
     flex: 1,
   },
   errorBanner: {
-    backgroundColor: BRAND_PALETTE.softOrange,
+    backgroundColor: 'rgba(245, 240, 232, 0.16)',
+    borderWidth: 1,
+    borderColor: SEMANTIC_COLORS.border.muted,
     padding: SPACING.md,
     borderRadius: BORDER_RADIUS.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: SPACING.sm,
   },
   errorBannerText: {
     ...TYPOGRAPHY_SCALE.secondary,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.warmBeige,
     flex: 1,
   },
   retryChip: {
-    backgroundColor: BRAND_PALETTE.deepNavy,
+    backgroundColor: BRAND_PALETTE.warmBeige,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
     borderRadius: BORDER_RADIUS.pill,
-    marginLeft: SPACING.sm,
   },
   retryChipText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.offWhite,
+    fontFamily: FONT_FAMILIES.displaySemibold,
+    color: BRAND_PALETTE.deepNavy,
   },
   modalBackdrop: {
     position: 'absolute',
@@ -583,12 +646,14 @@ const styles = StyleSheet.create({
     backgroundColor: SEMANTIC_COLORS.background.modalBackdrop,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: SPACING.lg,
+    padding: SPACING.xl,
+    zIndex: 40,
   },
   modalSurface: {
     ...SELECTIVE_GLASS_SURFACES.modalCard,
     padding: SPACING.xl,
     width: '100%',
+    maxWidth: 420,
     gap: SPACING.md,
   },
   modalHeaderBadge: {
@@ -596,15 +661,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: SPACING.xs,
-    backgroundColor: BRAND_PALETTE.softOrange,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: BORDER_RADIUS.pill,
   },
   modalHotLineNumber: {
     ...TYPOGRAPHY_SCALE.smallLabel,
+    fontFamily: FONT_FAMILIES.displayBold,
     color: BRAND_PALETTE.deepNavy,
-    fontWeight: '700',
   },
   modalTitle: {
     ...TYPOGRAPHY_SCALE.sectionHeading,
@@ -612,10 +677,10 @@ const styles = StyleSheet.create({
   },
   modalBody: {
     ...TYPOGRAPHY_SCALE.body,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.inkMuted,
   },
   fallbackNoticeBox: {
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     padding: SPACING.md,
     borderRadius: BORDER_RADIUS.md,
   },

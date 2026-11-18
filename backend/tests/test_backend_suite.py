@@ -268,6 +268,73 @@ class MwizerwaBackendTestSuite(unittest.TestCase):
         self.assertEqual(fourth.status_code, 429)
         self.assertEqual(fourth.json()["error"]["code"], "RATE_LIMIT_EXCEEDED")
 
+    def test_08_conversation_journal_mood_exercises_and_community_contracts(self) -> None:
+        convo = self.client.post(
+            "/api/v1/conversation/messages",
+            json_body={
+                "message": "I feel anxious and overwhelmed right now",
+                "language": "en",
+                "session_id": "sess-test-01",
+            },
+        )
+        self.assertEqual(convo.status_code, 200)
+        convo_data = convo.json()["data"]
+        self.assertTrue(convo_data["is_placeholder"])
+        self.assertEqual(convo_data["recommended_exercise"], "grounding")
+        self.assertIn("5-4-3-2-1", convo_data["reply_text"])
+
+        breathing = self.client.post(
+            "/api/v1/conversation/messages",
+            json_body={"message": "Help me breathe, my chest is tight", "language": "en"},
+        )
+        self.assertEqual(breathing.status_code, 200)
+        self.assertEqual(breathing.json()["data"]["recommended_exercise"], "breathing")
+
+        journal_ack = self.client.post(
+            "/api/v1/journal/entries",
+            json_body={
+                "client_entry_id": "jrn-local-001",
+                "language": "en",
+                "entry_type": "text",
+                "persist_locally": True,
+            },
+        )
+        self.assertEqual(journal_ack.status_code, 202)
+        self.assertEqual(journal_ack.json()["data"]["storage"], "client_local_primary")
+        self.assertTrue(journal_ack.json()["data"]["persist_locally"])
+
+        mood = self.client.get("/api/v1/mood/trends", params={"period": "weekly"})
+        self.assertEqual(mood.status_code, 200)
+        self.assertEqual(mood.json()["data"]["source"], "client_local_primary")
+
+        mood_post = self.client.post(
+            "/api/v1/mood/trends",
+            json_body={
+                "period": "weekly",
+                "points": [
+                    {"date": "2026-11-16", "sentiment": "positive", "count": 2},
+                    {"date": "2026-11-17", "sentiment": "neutral", "count": 1},
+                ],
+            },
+        )
+        self.assertEqual(mood_post.status_code, 200)
+        self.assertEqual(mood_post.json()["data"]["totals"]["positive"], 2)
+
+        rec = self.client.get(
+            "/api/v1/exercises/recommendations",
+            params={"text": "I need some hope today", "language": "en"},
+        )
+        self.assertEqual(rec.status_code, 200)
+        self.assertEqual(rec.json()["data"]["recommended_exercise"], "quotes")
+
+        catalog = self.client.get("/api/v1/exercises")
+        self.assertEqual(catalog.status_code, 200)
+        self.assertGreaterEqual(catalog.json()["meta"]["total"], 3)
+
+        community = self.client.get("/api/v1/community/posts")
+        self.assertEqual(community.status_code, 200)
+        self.assertGreaterEqual(len(community.json()["data"]["posts"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

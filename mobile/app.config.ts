@@ -1,7 +1,7 @@
 /**
  * Expo configuration for Mwizerwa AI.
  * Enforces SQLCipher encryption, disables Android unencrypted cloud auto-backup,
- * and configures biometric and microphone permissions.
+ * configures biometric and microphone permissions, and bundles Clash Display TTF fonts locally.
  */
 
 export interface ExpoAppConfig {
@@ -21,6 +21,7 @@ export interface ExpoAppConfig {
     package: string;
     allowBackup: boolean;
     permissions: string[];
+    softwareKeyboardLayoutMode?: 'resize' | 'pan';
   };
   plugins: Array<string | [string, Record<string, unknown>]>;
   extra: {
@@ -53,6 +54,7 @@ const config: ExpoAppConfig = {
   android: {
     package: 'rw.mwizerwa.companion',
     allowBackup: false,
+    softwareKeyboardLayoutMode: 'resize',
     permissions: [
       'android.permission.RECORD_AUDIO',
       'android.permission.USE_BIOMETRIC',
@@ -74,7 +76,17 @@ const config: ExpoAppConfig = {
           'Allow Mwizerwa AI to use Face ID to protect your private journal.',
       },
     ],
-    'expo-font',
+    [
+      'expo-font',
+      {
+        fonts: [
+          './assets/fonts/ClashDisplay-Regular.ttf',
+          './assets/fonts/ClashDisplay-Medium.ttf',
+          './assets/fonts/ClashDisplay-Semibold.ttf',
+          './assets/fonts/ClashDisplay-Bold.ttf',
+        ],
+      },
+    ],
   ],
   extra: {
     emergencyHotline: '114',

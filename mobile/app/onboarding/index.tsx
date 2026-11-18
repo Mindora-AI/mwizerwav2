@@ -35,12 +35,12 @@ import {
 } from '../../src/shared/components/EditorialIllustrations.tsx';
 import { AppIcon } from '../../src/shared/components/IconSystem.tsx';
 import { useAppStore } from '../../src/shared/hooks/useAppStore.ts';
-import {
+import { 
   BORDER_RADIUS,
   BRAND_PALETTE,
+  FONT_FAMILIES,
   SPACING,
-  TYPOGRAPHY_SCALE,
-} from '../../src/shared/theme/tokens.ts';
+  TYPOGRAPHY_SCALE } from '../../src/shared/theme/tokens.ts';
 
 interface EditorialOnboardingSlide {
   readonly id: string;
@@ -380,7 +380,7 @@ export default function OnboardingScreen(): JSX.Element {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.deepNavy,
   },
   topBar: {
     flexDirection: 'row',
@@ -398,26 +398,26 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.sandMuted,
   },
   brandLabel: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.warmBeige,
     letterSpacing: 1.2,
   },
   emergencyChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: BRAND_PALETTE.softOrange,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: BORDER_RADIUS.pill,
   },
   emergencyChipText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
+    fontFamily: FONT_FAMILIES.displayBold,
     color: BRAND_PALETTE.deepNavy,
-    fontWeight: '700',
   },
   languageSelectorRow: {
     flexDirection: 'row',
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     color: BRAND_PALETTE.deepNavy,
   },
   langPillTextActive: {
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   scrollContent: {
     paddingHorizontal: SPACING.lg,
@@ -462,21 +462,20 @@ const styles = StyleSheet.create({
   },
   overlineText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.coolGray,
+    color: 'rgba(245, 240, 232, 0.55)',
     letterSpacing: 1.1,
   },
   displayHeadline: {
     ...TYPOGRAPHY_SCALE.display,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.warmBeige,
   },
   slideHeadline: {
     ...TYPOGRAPHY_SCALE.largeHeading,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.warmBeige,
   },
   supportingBody: {
     ...TYPOGRAPHY_SCALE.bodyLarge,
-    color: BRAND_PALETTE.deepNavy,
-    opacity: 0.86,
+    color: 'rgba(245, 240, 232, 0.68)',
   },
   ctaStack: {
     gap: SPACING.sm,
@@ -508,7 +507,7 @@ const styles = StyleSheet.create({
   },
   skipButtonText: {
     ...TYPOGRAPHY_SCALE.label,
-    color: BRAND_PALETTE.coolGray,
+    color: 'rgba(245, 240, 232, 0.55)',
   },
   biometricRow: {
     flexDirection: 'row',
@@ -526,7 +525,7 @@ const styles = StyleSheet.create({
   },
   biometricCaption: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   carouselNavRow: {
     flexDirection: 'row',

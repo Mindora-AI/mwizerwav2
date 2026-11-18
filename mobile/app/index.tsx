@@ -1,5 +1,5 @@
 /**
- * Mwizerwa AI — Minimal Editorial Splash & Entry Gate (Section 4.1).
+ * Quiet splash on soft navy.
  */
 
 import { useEffect, type JSX } from 'react';
@@ -11,6 +11,7 @@ import { useAppStore } from '../src/shared/hooks/useAppStore.ts';
 import {
   BORDER_RADIUS,
   BRAND_PALETTE,
+  SEMANTIC_COLORS,
   SPACING,
   TYPOGRAPHY_SCALE,
 } from '../src/shared/theme/tokens.ts';
@@ -37,12 +38,12 @@ export default function EntryGateScreen(): JSX.Element {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.brandOrb}>
-        <AppIcon name="sparkles" size={32} color={BRAND_PALETTE.offWhite} />
+        <AppIcon name="sparkles" size={28} color={BRAND_PALETTE.deepNavy} />
       </View>
       <Text style={styles.brandTitle}>{dict.common.appName}</Text>
       <Text style={styles.philosophyText}>{dict.common.philosophy}</Text>
       <View style={styles.vaultBadge}>
-        <AppIcon name="shield-check" size={14} color={BRAND_PALETTE.sageGreen} />
+        <AppIcon name="shield-check" size={13} color={BRAND_PALETTE.warmBeige} />
         <Text style={styles.vaultBadgeText}>{dict.common.offlineReadyBadge}</Text>
       </View>
     </SafeAreaView>
@@ -52,27 +53,27 @@ export default function EntryGateScreen(): JSX.Element {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.deepNavy,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: SPACING.xl,
+    paddingHorizontal: SPACING.xxl,
   },
   brandOrb: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: BRAND_PALETTE.deepNavy,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: BRAND_PALETTE.warmBeige,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: SPACING.lg,
   },
   brandTitle: {
     ...TYPOGRAPHY_SCALE.largeHeading,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.warmBeige,
   },
   philosophyText: {
     ...TYPOGRAPHY_SCALE.body,
-    color: BRAND_PALETTE.coolGray,
+    color: 'rgba(245, 240, 232, 0.62)',
     textAlign: 'center',
     marginTop: SPACING.xs,
     marginBottom: SPACING.xl,
@@ -81,13 +82,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: 'rgba(245, 240, 232, 0.12)',
+    borderWidth: 1,
+    borderColor: SEMANTIC_COLORS.border.glassLight,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
     borderRadius: BORDER_RADIUS.pill,
   },
   vaultBadgeText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.warmBeige,
   },
 });

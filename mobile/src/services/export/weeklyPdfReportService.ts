@@ -15,7 +15,7 @@ import {
   getDictionary,
   type SupportedLanguage,
 } from '../../localization/index.ts';
-import { BRAND_PALETTE } from '../../shared/theme/tokens.ts';
+import {  BRAND_PALETTE } from '../../shared/theme/tokens.ts';
 
 export interface WeeklyReportInput {
   readonly entriesInPeriod: readonly JournalEntryRecord[];
@@ -87,7 +87,7 @@ export class WeeklyPdfReportService {
 
     const excerptRowsHtml =
       includedExcerpts.length === 0
-        ? `<p style="color:${BRAND_PALETTE.coolGray};">No individual journal excerpts were selected for inclusion.</p>`
+        ? `<p style="color:${BRAND_PALETTE.inkMuted};">No individual journal excerpts were selected for inclusion.</p>`
         : includedExcerpts
             .map(
               (item) => `
@@ -104,9 +104,9 @@ export class WeeklyPdfReportService {
   <meta charset="utf-8" />
   <title>${escapeHtml(dict.reports.screenTitle)}</title>
 </head>
-<body style="font-family:'Clash Display',sans-serif;background:${BRAND_PALETTE.offWhite};color:${BRAND_PALETTE.deepNavy};padding:24px;">
+<body style="font-family:'Clash Display',sans-serif;background:${BRAND_PALETTE.warmBeige};color:${BRAND_PALETTE.deepNavy};padding:24px;">
   <h1 style="margin-bottom:4px;">${escapeHtml(dict.common.appName)} — ${escapeHtml(dict.reports.screenTitle)}</h1>
-  <p style="color:${BRAND_PALETTE.coolGray};margin-top:0;">${escapeHtml(startFormatted)} – ${escapeHtml(endFormatted)}</p>
+  <p style="color:${BRAND_PALETTE.inkMuted};margin-top:0;">${escapeHtml(startFormatted)} – ${escapeHtml(endFormatted)}</p>
   <div style="background:${BRAND_PALETTE.warmBeige};padding:16px;border-radius:12px;margin:16px 0;">
     <p><strong>Total Journal Entries:</strong> ${analytics.totalEntries}</p>
     <p><strong>Mood Distribution:</strong> Positive: ${analytics.distribution.positiveCount} | Neutral: ${analytics.distribution.neutralCount} | Heavy: ${analytics.distribution.negativeCount}</p>
@@ -116,7 +116,7 @@ export class WeeklyPdfReportService {
   <h2>Personal Notes</h2>
   <p>${escapeHtml(input.userNotes.trim() || '—')}</p>
   <hr style="border:0;border-top:1px solid ${BRAND_PALETTE.warmBeige};margin:24px 0;" />
-  <small style="color:${BRAND_PALETTE.coolGray};">${escapeHtml(dict.insights.nonClinicalReminder)}</small>
+  <small style="color:${BRAND_PALETTE.inkMuted};">${escapeHtml(dict.insights.nonClinicalReminder)}</small>
 </body>
 </html>`;
 

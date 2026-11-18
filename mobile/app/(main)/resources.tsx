@@ -1,11 +1,6 @@
 /**
- * Mwizerwa AI — Immersive Wellness Studio, 52 Kinyarwanda Phrases & Verified Rwanda Directory (Section 8).
- *
- * Implements:
- * 1. Immersive 4-4-6 Breathing Exercise (central concentric orb, live countdown, cycle progress, completion state)
- * 2. Step-by-Step Guided 5-4-3-2-1 Sensory Grounding Sequence
- * 3. Searchable & Category-Filterable 52 Kinyarwanda Emotional Phrase Library
- * 4. District-Filterable Verified Rwanda Mental Health Professional Directory with direct call action
+ * Wellness Exercises — breathing, grounding, quotes, phrases.
+ * Therapists live under Community / Directory, not as the primary Wellness content.
  */
 
 import { useEffect, useState, type JSX } from 'react';
@@ -16,6 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   KINYARWANDA_PHRASE_LIBRARY,
   searchPhraseLibrary,
@@ -24,6 +20,7 @@ import {
 import {
   GROUNDING_54321_STEPS,
   GUIDED_BREATHING_SEQUENCE,
+  OFFLINE_MOTIVATIONAL_QUOTES,
 } from '../../src/features/wellness-exercises/offlineWellnessService.ts';
 import { formatLocalizedDate } from '../../src/localization/index.ts';
 import {
@@ -37,16 +34,33 @@ import {
   SearchInputField,
   WarmSurfaceCard,
 } from '../../src/shared/components/DesignSystem.tsx';
-import { AppIcon } from '../../src/shared/components/IconSystem.tsx';
+import { AppIcon, type MwizerwaIconName } from '../../src/shared/components/IconSystem.tsx';
 import { useAppStore } from '../../src/shared/hooks/useAppStore.ts';
 import {
   BORDER_RADIUS,
   BRAND_PALETTE,
+  FONT_FAMILIES,
   SPACING,
   TYPOGRAPHY_SCALE,
 } from '../../src/shared/theme/tokens.ts';
 
-type ActiveResourceSection = 'breathing' | 'grounding' | 'phrases' | 'therapists';
+type ActiveResourceSection =
+  | 'hub'
+  | 'breathing'
+  | 'grounding'
+  | 'quotes'
+  | 'phrases'
+  | 'therapists';
+
+function isResourceSection(value: string | undefined): value is Exclude<ActiveResourceSection, 'hub'> {
+  return (
+    value === 'breathing' ||
+    value === 'grounding' ||
+    value === 'quotes' ||
+    value === 'phrases' ||
+    value === 'therapists'
+  );
+}
 
 const PHRASE_CATEGORIES: readonly ('all' | EmotionalCategory)[] = [
   'all',
@@ -74,13 +88,23 @@ const RWANDA_DISTRICTS: readonly string[] = [
 ];
 
 export default function ResourcesAndDirectoryScreen(): JSX.Element {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ section?: string | string[] }>();
   const { state, dict, store } = useAppStore();
   const lang = state.language;
+  const requestedSection = Array.isArray(params.section) ? params.section[0] : params.section;
 
-  const [activeTab, setActiveTab] = useState<ActiveResourceSection>('breathing');
+  const [activeTab, setActiveTab] = useState<ActiveResourceSection>(
+    isResourceSection(requestedSection) ? requestedSection : 'hub',
+  );
+
+  useEffect(() => {
+    if (isResourceSection(requestedSection)) {
+      setActiveTab(requestedSection);
+    }
+  }, [requestedSection]);
+
   const [emergencyModalVisible, setEmergencyModalVisible] = useState<boolean>(false);
-
-  // Breathing Exercise state
   const [breathingActive, setBreathingActive] = useState<boolean>(false);
   const [breathingPhaseIndex, setBreathingPhaseIndex] = useState<number>(0);
   const [phaseSecondsLeft, setPhaseSecondsLeft] = useState<number>(
@@ -88,16 +112,10 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
   );
   const [completedCycles, setCompletedCycles] = useState<number>(0);
   const targetCycles = 6;
-
-  // Grounding 5-4-3-2-1 state
   const [groundingStepIndex, setGroundingStepIndex] = useState<number>(0);
   const [groundingCompleted, setGroundingCompleted] = useState<boolean>(false);
-
-  // Phrase Library state
   const [phraseQuery, setPhraseQuery] = useState<string>('');
   const [phraseCategory, setPhraseCategory] = useState<'all' | EmotionalCategory>('all');
-
-  // Therapist Directory state
   const [selectedDistrict, setSelectedDistrict] = useState<string>('all');
 
   useEffect(() => {
@@ -128,19 +146,15 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
 
   const currentBreathingStep =
     GUIDED_BREATHING_SEQUENCE[breathingPhaseIndex] ?? GUIDED_BREATHING_SEQUENCE[0];
-
   const currentGroundingStep =
     GROUNDING_54321_STEPS[groundingStepIndex] ?? GROUNDING_54321_STEPS[0];
-
   const matchingPhrases = searchPhraseLibrary({
     query: phraseQuery,
     category: phraseCategory === 'all' ? undefined : phraseCategory,
   });
-
   const matchingTherapists = store.therapistDirectory.listTherapists({
     district: selectedDistrict === 'all' ? undefined : selectedDistrict,
   });
-
   const isStaleVerification = store.therapistDirectory.isVerificationStale();
 
   const orbScaleDiameter =
@@ -150,133 +164,100 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
         ? 176
         : 128;
 
+  const exerciseCards: ReadonlyArray<{
+    readonly id: Exclude<ActiveResourceSection, 'hub' | 'therapists'>;
+    readonly icon: MwizerwaIconName;
+    readonly title: string;
+    readonly body: string;
+  }> = [
+    {
+      id: 'breathing',
+      icon: 'wind',
+      title: dict.resources.breathingTab,
+      body: dict.resources.breathingCardBody,
+    },
+    {
+      id: 'grounding',
+      icon: 'sparkles',
+      title: dict.resources.groundingTab,
+      body: dict.resources.groundingCardBody,
+    },
+    {
+      id: 'quotes',
+      icon: 'book-open',
+      title: dict.resources.quotesTab,
+      body: dict.resources.quotesCardBody,
+    },
+    {
+      id: 'phrases',
+      icon: 'message',
+      title: dict.resources.phraseLibraryTab,
+      body: dict.resources.phrasesCardBody,
+    },
+  ];
+
   return (
     <ScreenContainer
-      overline="OFFLINE WELLNESS & RWANDA DIRECTORY"
+      overline={dict.resources.exercisesOverline}
       title={dict.resources.screenTitle}
-      subtitle={`${KINYARWANDA_PHRASE_LIBRARY.length} Kinyarwanda Phrases • ${matchingTherapists.length} Verified Providers`}
+      subtitle={dict.common.nonClinicalBadge}
       emergencyLabel={dict.navigation.emergency114}
       onPressEmergency114={() => setEmergencyModalVisible(true)}
       offlineBadgeLabel={dict.common.offlineReadyBadge}
     >
-      {/* Top Section Navigation Pills */}
-      <View style={styles.sectionTabBar}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setActiveTab('breathing')}
-          style={[
-            styles.tabPill,
-            activeTab === 'breathing' ? styles.tabPillActive : null,
-          ]}
-        >
-          <AppIcon
-            name="wind"
-            size={14}
-            color={
-              activeTab === 'breathing'
-                ? BRAND_PALETTE.offWhite
-                : BRAND_PALETTE.deepNavy
-            }
+      {activeTab !== 'hub' ? (
+        <View style={styles.backRow}>
+          <PrimaryButton
+            label={dict.common.back}
+            icon="chevron-left"
+            compact
+            variant="warm"
+            onPress={() => setActiveTab(activeTab === 'therapists' ? 'hub' : 'hub')}
           />
-          <Text
-            style={[
-              styles.tabPillText,
-              activeTab === 'breathing' ? styles.tabPillTextActive : null,
-            ]}
-          >
-            {dict.resources.breathingTab}
-          </Text>
-        </Pressable>
+        </View>
+      ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setActiveTab('grounding')}
-          style={[
-            styles.tabPill,
-            activeTab === 'grounding' ? styles.tabPillActive : null,
-          ]}
-        >
-          <AppIcon
-            name="sparkles"
-            size={14}
-            color={
-              activeTab === 'grounding'
-                ? BRAND_PALETTE.offWhite
-                : BRAND_PALETTE.deepNavy
-            }
-          />
-          <Text
-            style={[
-              styles.tabPillText,
-              activeTab === 'grounding' ? styles.tabPillTextActive : null,
-            ]}
-          >
-            5-4-3-2-1
-          </Text>
-        </Pressable>
+      {activeTab === 'hub' ? (
+        <View style={styles.hubStack}>
+          <View style={styles.exerciseGrid}>
+            {exerciseCards.map((card) => (
+              <Pressable
+                key={card.id}
+                accessibilityRole="button"
+                onPress={() => setActiveTab(card.id)}
+                style={styles.exerciseCard}
+              >
+                <View style={styles.exerciseIconOrb}>
+                  <AppIcon name={card.icon} size={20} color={BRAND_PALETTE.deepNavy} />
+                </View>
+                <Text style={styles.exerciseCardTitle}>{card.title}</Text>
+                <Text style={styles.exerciseCardBody} numberOfLines={3}>
+                  {card.body}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setActiveTab('phrases')}
-          style={[
-            styles.tabPill,
-            activeTab === 'phrases' ? styles.tabPillActive : null,
-          ]}
-        >
-          <AppIcon
-            name="book-open"
-            size={14}
-            color={
-              activeTab === 'phrases'
-                ? BRAND_PALETTE.offWhite
-                : BRAND_PALETTE.deepNavy
-            }
-          />
-          <Text
-            style={[
-              styles.tabPillText,
-              activeTab === 'phrases' ? styles.tabPillTextActive : null,
-            ]}
-          >
-            Phrases (52)
-          </Text>
-        </Pressable>
+          <WarmSurfaceCard>
+            <Text style={styles.sectionOverline}>{dict.navigation.therapists}</Text>
+            <Text style={styles.hubSupportText}>{dict.resources.directContactNotice}</Text>
+            <PrimaryButton
+              label={dict.navigation.therapists}
+              icon="user-round"
+              compact
+              variant="outline"
+              onPress={() => setActiveTab('therapists')}
+            />
+          </WarmSurfaceCard>
+        </View>
+      ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setActiveTab('therapists')}
-          style={[
-            styles.tabPill,
-            activeTab === 'therapists' ? styles.tabPillActive : null,
-          ]}
-        >
-          <AppIcon
-            name="user-round"
-            size={14}
-            color={
-              activeTab === 'therapists'
-                ? BRAND_PALETTE.offWhite
-                : BRAND_PALETTE.deepNavy
-            }
-          />
-          <Text
-            style={[
-              styles.tabPillText,
-              activeTab === 'therapists' ? styles.tabPillTextActive : null,
-            ]}
-          >
-            {dict.navigation.therapists}
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* 1. Immersive 4-4-6 Breathing Exercise Studio */}
       {activeTab === 'breathing' ? (
         <NavyFeatureCard>
           <View style={styles.breathingTopRow}>
-            <Text style={styles.breathingOverline}>4-4-6 RHYTHM STUDIO</Text>
+            <Text style={styles.breathingOverline}>{dict.resources.breathingTab}</Text>
             <Text style={styles.cycleBadge}>
-              Cycle {Math.min(completedCycles + 1, targetCycles)} of {targetCycles}
+              {Math.min(completedCycles + 1, targetCycles)} / {targetCycles}
             </Text>
           </View>
 
@@ -299,24 +280,19 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
             </View>
           </View>
 
-          <Text
-            accessibilityLiveRegion="polite"
-            style={styles.breathingInstructionText}
-          >
+          <Text accessibilityLiveRegion="polite" style={styles.breathingInstructionText}>
             {currentBreathingStep.instruction[lang]}
           </Text>
 
           {completedCycles >= targetCycles ? (
             <View style={styles.completionBox}>
-              <Text style={styles.completionText}>
-                Session completed. Take a quiet moment to notice how your body feels.
-              </Text>
+              <Text style={styles.completionText}>{dict.resources.breathingCardBody}</Text>
             </View>
           ) : null}
 
           <View style={styles.breathingControlsRow}>
             <PrimaryButton
-              label={breathingActive ? 'Pause Session' : 'Start Breathing'}
+              label={breathingActive ? dict.resources.pauseSession : dict.resources.startBreathing}
               icon={breathingActive ? 'pause' : 'play'}
               variant="sage"
               onPress={() => {
@@ -327,7 +303,7 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
               }}
             />
             <PrimaryButton
-              label="Reset"
+              label={dict.resources.reset}
               compact
               variant="warm"
               onPress={() => {
@@ -341,17 +317,15 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
         </NavyFeatureCard>
       ) : null}
 
-      {/* 2. Guided 5-4-3-2-1 Sensory Grounding Sequence */}
       {activeTab === 'grounding' ? (
         <GlassFocalCard>
           <View style={styles.groundingHeaderRow}>
-            <Text style={styles.sectionOverline}>SENSORY GROUNDING</Text>
+            <Text style={styles.sectionOverline}>{dict.resources.groundingTab}</Text>
             <Text style={styles.groundingStepCounter}>
-              Step {groundingStepIndex + 1} of {GROUNDING_54321_STEPS.length}
+              {groundingStepIndex + 1} / {GROUNDING_54321_STEPS.length}
             </Text>
           </View>
 
-          {/* Progress Bar */}
           <View style={styles.groundingProgressTrack}>
             {GROUNDING_54321_STEPS.map((st, idx) => (
               <View
@@ -369,13 +343,11 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
           {groundingCompleted ? (
             <View style={styles.groundingCompletedCard}>
               <View style={styles.groundingCountCircle}>
-                <AppIcon name="check" size={26} color={BRAND_PALETTE.offWhite} />
+                <AppIcon name="check" size={26} color={BRAND_PALETTE.warmBeige} />
               </View>
-              <Text style={styles.groundingPromptText}>
-                5-4-3-2-1 Grounding Sequence Completed
-              </Text>
+              <Text style={styles.groundingPromptText}>{dict.resources.groundingCardBody}</Text>
               <PrimaryButton
-                label="Start Again"
+                label={dict.resources.startAgain}
                 variant="navy"
                 onPress={() => {
                   setGroundingStepIndex(0);
@@ -386,16 +358,12 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
           ) : (
             <View style={styles.groundingCompletedCard}>
               <View style={styles.groundingCountCircle}>
-                <Text style={styles.groundingCountNumber}>
-                  {currentGroundingStep.count}
-                </Text>
+                <Text style={styles.groundingCountNumber}>{currentGroundingStep.count}</Text>
               </View>
               <Text style={styles.groundingSenseTag}>
                 {currentGroundingStep.senseKey.toUpperCase()}
               </Text>
-              <Text style={styles.groundingPromptText}>
-                {currentGroundingStep.prompt[lang]}
-              </Text>
+              <Text style={styles.groundingPromptText}>{currentGroundingStep.prompt[lang]}</Text>
 
               <View style={styles.groundingActionsRow}>
                 {groundingStepIndex > 0 ? (
@@ -429,17 +397,32 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
         </GlassFocalCard>
       ) : null}
 
-      {/* 3. Searchable & Categorized 52 Kinyarwanda Emotional Phrase Library */}
+      {activeTab === 'quotes' ? (
+        <View style={styles.stackGap}>
+          {OFFLINE_MOTIVATIONAL_QUOTES.map((quote, index) => (
+            <WarmSurfaceCard key={`quote-${String(index)}`}>
+              <Text style={styles.sectionOverline}>{dict.resources.quotesTab}</Text>
+              <Text style={styles.groundingPromptText}>“{quote[lang]}”</Text>
+              <PrimaryButton
+                label={dict.conversation.startCheckIn}
+                icon="message"
+                compact
+                variant="outline"
+                onPress={() => router.push('/(main)/conversation')}
+              />
+            </WarmSurfaceCard>
+          ))}
+        </View>
+      ) : null}
+
       {activeTab === 'phrases' ? (
         <View style={styles.stackGap}>
           <NonClinicalBanner message={dict.resources.phraseNonClinicalNotice} />
-
           <SearchInputField
             value={phraseQuery}
             onChangeText={setPhraseQuery}
-            placeholder="Shakisha imvugo y’Ikinyarwanda / Search phrase..."
+            placeholder={dict.resources.searchPhrases}
           />
-
           <View style={styles.filterWrapRow}>
             {PHRASE_CATEGORIES.map((cat) => (
               <Pressable
@@ -462,57 +445,44 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
               </Pressable>
             ))}
           </View>
-
           <Text style={styles.resultCountText}>
-            Showing {matchingPhrases.length} of {KINYARWANDA_PHRASE_LIBRARY.length} expressions
+            {matchingPhrases.length} / {KINYARWANDA_PHRASE_LIBRARY.length}
           </Text>
-
           {matchingPhrases.map((item) => (
             <OutlinedEditorialCard key={item.id}>
               <View style={styles.phraseTopRow}>
                 <View style={styles.phraseCategoryBadge}>
-                  <Text style={styles.phraseCategoryBadgeText}>
-                    {item.category.toUpperCase()}
-                  </Text>
+                  <Text style={styles.phraseCategoryBadgeText}>{item.category.toUpperCase()}</Text>
                 </View>
                 <Text style={styles.phraseCodeText}>{item.id.toUpperCase()}</Text>
               </View>
-
               <Text style={styles.phraseKinyarwandaHeading}>{item.kinyarwanda}</Text>
               <Text style={styles.phraseTranslationText}>
-                EN: {item.translations.en} • FR: {item.translations.fr}
+                EN: {item.translations.en} · FR: {item.translations.fr}
               </Text>
-
               <View style={styles.supportiveResponseBox}>
-                <Text style={styles.supportiveResponseText}>
-                  {item.supportiveResponse[lang]}
-                </Text>
+                <Text style={styles.supportiveResponseText}>{item.supportiveResponse[lang]}</Text>
               </View>
             </OutlinedEditorialCard>
           ))}
         </View>
       ) : null}
 
-      {/* 4. Verified Rwanda Mental Health Professional Directory */}
       {activeTab === 'therapists' ? (
         <View style={styles.stackGap}>
           <NonClinicalBanner message={dict.resources.directContactNotice} />
-
           <WarmSurfaceCard>
             <View style={styles.verificationHeaderRow}>
-              <AppIcon name="shield-check" size={16} color={BRAND_PALETTE.sageGreen} />
+              <AppIcon name="shield-check" size={16} color={BRAND_PALETTE.sandMuted} />
               <Text style={styles.verificationTimestampText}>
                 {dict.resources.lastUpdatedLabel}{' '}
                 {formatLocalizedDate(store.therapistDirectory.getLastUpdatedIso(), lang)}
               </Text>
             </View>
             {isStaleVerification ? (
-              <Text style={styles.staleWarningText}>
-                {dict.resources.staleVerificationNotice}
-              </Text>
+              <Text style={styles.staleWarningText}>{dict.resources.staleVerificationNotice}</Text>
             ) : null}
           </WarmSurfaceCard>
-
           <View style={styles.filterWrapRow}>
             {RWANDA_DISTRICTS.map((dist) => (
               <Pressable
@@ -530,30 +500,26 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
                     selectedDistrict === dist ? styles.categoryPillTextActive : null,
                   ]}
                 >
-                  {dist === 'all' ? 'All Districts' : dist}
+                  {dist === 'all' ? dict.resources.allDistricts : dist}
                 </Text>
               </Pressable>
             ))}
           </View>
-
           {matchingTherapists.map((therapist) => (
             <OutlinedEditorialCard key={therapist.id}>
               <View style={styles.therapistHeaderRow}>
                 <View style={styles.therapistLocationPill}>
                   <Text style={styles.therapistLocationText}>
-                    {therapist.district.toUpperCase()} • {therapist.province}
+                    {therapist.district.toUpperCase()} · {therapist.province}
                   </Text>
                 </View>
                 <View style={styles.verifiedTag}>
                   <AppIcon name="shield-check" size={12} color={BRAND_PALETTE.deepNavy} />
-                  <Text style={styles.verifiedTagText}>VERIFIED</Text>
                 </View>
               </View>
-
               <Text style={styles.therapistName}>{therapist.fullName}</Text>
               <Text style={styles.therapistQualification}>{therapist.qualification}</Text>
               <Text style={styles.therapistFacility}>{therapist.facilityName}</Text>
-
               <View style={styles.languagesRow}>
                 {therapist.languagesSpoken.map((sp) => (
                   <View key={sp} style={styles.langBadge}>
@@ -563,10 +529,9 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
                   </View>
                 ))}
               </View>
-
               <View style={styles.therapistContactRow}>
                 <PrimaryButton
-                  label={`Call ${therapist.phoneNumber}`}
+                  label={therapist.phoneNumber}
                   icon="phone"
                   compact
                   variant="navy"
@@ -577,6 +542,15 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
               </View>
             </OutlinedEditorialCard>
           ))}
+          <WarmSurfaceCard>
+            <PrimaryButton
+              label={dict.community.screenTitle}
+              icon="users"
+              compact
+              variant="outline"
+              onPress={() => router.push('/(main)/community')}
+            />
+          </WarmSurfaceCard>
         </View>
       ) : null}
 
@@ -597,29 +571,50 @@ export default function ResourcesAndDirectoryScreen(): JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  sectionTabBar: {
+  backRow: {
+    alignItems: 'flex-start',
+  },
+  hubStack: {
+    gap: SPACING.md,
+  },
+  exerciseGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: SPACING.sm,
   },
-  tabPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  exerciseCard: {
+    width: '48%',
+    flexGrow: 1,
+    minWidth: '46%',
+    minHeight: 148,
     backgroundColor: BRAND_PALETTE.warmBeige,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 9,
-    borderRadius: BORDER_RADIUS.pill,
+    borderRadius: BORDER_RADIUS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(10, 37, 64, 0.08)',
+    padding: SPACING.lg,
+    gap: SPACING.sm,
   },
-  tabPillActive: {
-    backgroundColor: BRAND_PALETTE.deepNavy,
+  exerciseIconOrb: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: BRAND_PALETTE.sandMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
   },
-  tabPillText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
+  exerciseCardTitle: {
+    ...TYPOGRAPHY_SCALE.cardTitle,
     color: BRAND_PALETTE.deepNavy,
   },
-  tabPillTextActive: {
-    color: BRAND_PALETTE.offWhite,
+  exerciseCardBody: {
+    ...TYPOGRAPHY_SCALE.secondary,
+    color: BRAND_PALETTE.inkMuted,
+  },
+  hubSupportText: {
+    ...TYPOGRAPHY_SCALE.secondary,
+    color: BRAND_PALETTE.inkMuted,
+    marginBottom: SPACING.xs,
   },
   breathingTopRow: {
     flexDirection: 'row',
@@ -628,7 +623,7 @@ const styles = StyleSheet.create({
   },
   breathingOverline: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.sageGreen,
+    color: BRAND_PALETTE.sandMuted,
   },
   cycleBadge: {
     ...TYPOGRAPHY_SCALE.smallLabel,
@@ -648,7 +643,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
   },
   innerBreathingOrb: {
-    backgroundColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 4,
@@ -664,17 +659,17 @@ const styles = StyleSheet.create({
   },
   breathingInstructionText: {
     ...TYPOGRAPHY_SCALE.bodyLarge,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
     textAlign: 'center',
   },
   completionBox: {
-    backgroundColor: 'rgba(107, 175, 123, 0.2)',
+    backgroundColor: 'rgba(245, 240, 232, 0.14)',
     padding: SPACING.md,
     borderRadius: BORDER_RADIUS.md,
   },
   completionText: {
     ...TYPOGRAPHY_SCALE.secondary,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
     textAlign: 'center',
   },
   breathingControlsRow: {
@@ -690,11 +685,11 @@ const styles = StyleSheet.create({
   },
   sectionOverline: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   groundingStepCounter: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.deepNavy,
+    color: BRAND_PALETTE.inkMuted,
   },
   groundingProgressTrack: {
     flexDirection: 'row',
@@ -705,10 +700,10 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 6,
     borderRadius: 3,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: BRAND_PALETTE.sandMuted,
   },
   groundingProgressSegmentFilled: {
-    backgroundColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.deepNavy,
   },
   groundingCompletedCard: {
     alignItems: 'center',
@@ -725,11 +720,11 @@ const styles = StyleSheet.create({
   },
   groundingCountNumber: {
     ...TYPOGRAPHY_SCALE.largeHeading,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   groundingSenseTag: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.sageGreen,
+    color: BRAND_PALETTE.inkMuted,
     letterSpacing: 1.3,
   },
   groundingPromptText: {
@@ -766,11 +761,11 @@ const styles = StyleSheet.create({
     color: BRAND_PALETTE.deepNavy,
   },
   categoryPillTextActive: {
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   resultCountText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   phraseTopRow: {
     flexDirection: 'row',
@@ -791,7 +786,7 @@ const styles = StyleSheet.create({
   phraseCodeText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
     fontSize: 10,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   phraseKinyarwandaHeading: {
     ...TYPOGRAPHY_SCALE.sectionHeading,
@@ -800,7 +795,7 @@ const styles = StyleSheet.create({
   },
   phraseTranslationText: {
     ...TYPOGRAPHY_SCALE.secondary,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   supportiveResponseBox: {
     backgroundColor: BRAND_PALETTE.warmBeige,
@@ -819,12 +814,12 @@ const styles = StyleSheet.create({
   },
   verificationTimestampText: {
     ...TYPOGRAPHY_SCALE.caption,
+    fontFamily: FONT_FAMILIES.displaySemibold,
     color: BRAND_PALETTE.deepNavy,
-    fontWeight: '600',
   },
   staleWarningText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.softOrange,
+    color: BRAND_PALETTE.sandMuted,
   },
   therapistHeaderRow: {
     flexDirection: 'row',
@@ -846,15 +841,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 4,
     borderRadius: BORDER_RADIUS.pill,
-  },
-  verifiedTagText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    fontSize: 9,
-    color: BRAND_PALETTE.deepNavy,
   },
   therapistName: {
     ...TYPOGRAPHY_SCALE.cardTitle,
@@ -867,7 +857,7 @@ const styles = StyleSheet.create({
   },
   therapistFacility: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   languagesRow: {
     flexDirection: 'row',

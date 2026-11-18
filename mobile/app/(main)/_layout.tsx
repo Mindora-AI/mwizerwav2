@@ -1,12 +1,5 @@
 /**
- * Mwizerwa AI — Premium Selectively Glassmorphic Bottom Navigation (Section 10).
- *
- * Sections:
- * 1. Home (house)
- * 2. Journal (notebook)
- * 3. Insights (chart-line)
- * 4. Resources (book-open)
- * 5. Profile / Settings (sliders)
+ * Calm floating glass bottom navigation.
  */
 
 import type { JSX } from 'react';
@@ -26,13 +19,14 @@ export default function MainTabsLayout(): JSX.Element {
     <Tabs
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: BRAND_PALETTE.deepNavy },
         tabBarStyle: {
           ...SELECTIVE_GLASS_SURFACES.floatingNav,
-          height: 68,
+          height: 66,
           paddingTop: 8,
           paddingBottom: 10,
-          marginHorizontal: 14,
-          marginBottom: 12,
+          marginHorizontal: 16,
+          marginBottom: 14,
           position: 'absolute',
         },
         tabBarLabelStyle: {
@@ -40,8 +34,8 @@ export default function MainTabsLayout(): JSX.Element {
           fontSize: 10,
           marginTop: 2,
         },
-        tabBarActiveTintColor: BRAND_PALETTE.deepNavy,
-        tabBarInactiveTintColor: BRAND_PALETTE.coolGray,
+        tabBarActiveTintColor: BRAND_PALETTE.warmBeige,
+        tabBarInactiveTintColor: 'rgba(245, 240, 232, 0.42)',
       }}
     >
       <Tabs.Screen
@@ -52,7 +46,20 @@ export default function MainTabsLayout(): JSX.Element {
             <AppIcon
               name="home"
               size={20}
-              color={focused ? BRAND_PALETTE.deepNavy : BRAND_PALETTE.coolGray}
+              color={focused ? BRAND_PALETTE.warmBeige : 'rgba(245, 240, 232, 0.42)'}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="conversation"
+        options={{
+          title: dict.navigation.conversation,
+          tabBarIcon: ({ focused }) => (
+            <AppIcon
+              name="message"
+              size={20}
+              color={focused ? BRAND_PALETTE.warmBeige : 'rgba(245, 240, 232, 0.42)'}
             />
           ),
         }}
@@ -65,7 +72,20 @@ export default function MainTabsLayout(): JSX.Element {
             <AppIcon
               name="notebook"
               size={20}
-              color={focused ? BRAND_PALETTE.deepNavy : BRAND_PALETTE.coolGray}
+              color={focused ? BRAND_PALETTE.warmBeige : 'rgba(245, 240, 232, 0.42)'}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="resources"
+        options={{
+          title: dict.navigation.resources,
+          tabBarIcon: ({ focused }) => (
+            <AppIcon
+              name="wind"
+              size={20}
+              color={focused ? BRAND_PALETTE.warmBeige : 'rgba(245, 240, 232, 0.42)'}
             />
           ),
         }}
@@ -78,35 +98,23 @@ export default function MainTabsLayout(): JSX.Element {
             <AppIcon
               name="chart-line"
               size={20}
-              color={focused ? BRAND_PALETTE.deepNavy : BRAND_PALETTE.coolGray}
+              color={focused ? BRAND_PALETTE.warmBeige : 'rgba(245, 240, 232, 0.42)'}
             />
           ),
         }}
       />
       <Tabs.Screen
-        name="resources"
+        name="community"
         options={{
-          title: dict.navigation.resources,
-          tabBarIcon: ({ focused }) => (
-            <AppIcon
-              name="book-open"
-              size={20}
-              color={focused ? BRAND_PALETTE.deepNavy : BRAND_PALETTE.coolGray}
-            />
-          ),
+          href: null,
+          title: dict.navigation.community,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
+          href: null,
           title: dict.navigation.settings,
-          tabBarIcon: ({ focused }) => (
-            <AppIcon
-              name="sliders"
-              size={20}
-              color={focused ? BRAND_PALETTE.deepNavy : BRAND_PALETTE.coolGray}
-            />
-          ),
         }}
       />
     </Tabs>

@@ -17,8 +17,13 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import MwizerwaError, PayloadTooLargeError
 from app.core.logging import logger, metrics_registry
 from app.core.security import SlidingWindowRateLimiter
+from app.modules.community.router import router as community_router
 from app.modules.configuration.router import router as configuration_router
+from app.modules.conversation.router import router as conversation_router
+from app.modules.exercises.router import router as exercises_router
 from app.modules.health.router import router as health_router
+from app.modules.journal.router import router as journal_router
+from app.modules.mood.router import router as mood_router
 from app.modules.phrase_library.router import router as phrase_router
 from app.modules.resources.router import router as resources_router
 from app.modules.synchronization.router import router as sync_router
@@ -160,6 +165,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(phrase_router, prefix=api_prefix)
     application.include_router(configuration_router, prefix=api_prefix)
     application.include_router(sync_router, prefix=api_prefix)
+    application.include_router(conversation_router, prefix=api_prefix)
+    application.include_router(journal_router, prefix=api_prefix)
+    application.include_router(mood_router, prefix=api_prefix)
+    application.include_router(exercises_router, prefix=api_prefix)
+    application.include_router(community_router, prefix=api_prefix)
 
     return application
 

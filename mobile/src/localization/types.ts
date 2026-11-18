@@ -25,10 +25,12 @@ export interface TranslationDictionary {
   };
   navigation: {
     home: string;
+    conversation: string;
     journal: string;
     voice: string;
     insights: string;
     resources: string;
+    community: string;
     therapists: string;
     settings: string;
     emergency114: string;
@@ -54,12 +56,18 @@ export interface TranslationDictionary {
     lockedTitle: string;
     lockedSubtitle: string;
     unlockWithBiometrics: string;
+    useFingerprint: string;
+    vaultOverline: string;
     biometricUnavailableNotice: string;
     tooManyAttemptsWait: string;
   };
   journaling: {
     screenTitle: string;
     newEntryTitle: string;
+    writeTab: string;
+    voiceTab: string;
+    historyTab: string;
+    notebookOverline: string;
     titlePlaceholder: string;
     contentPlaceholder: string;
     optionalMoodLabel: string;
@@ -75,6 +83,11 @@ export interface TranslationDictionary {
     moodPositive: string;
     moodNeutral: string;
     moodNegative: string;
+    allTones: string;
+    allTypes: string;
+    voiceNotes: string;
+    writtenNotes: string;
+    checkInFilter: string;
   };
   voiceJournal: {
     screenTitle: string;
@@ -102,6 +115,11 @@ export interface TranslationDictionary {
     periodCustom: string;
     distributionHeading: string;
     activityHistoryHeading: string;
+    noEntriesYet: string;
+    entriesLabel: string;
+    activeDays: string;
+    frequentTone: string;
+    tapDayHint: string;
   };
   reports: {
     screenTitle: string;
@@ -114,15 +132,85 @@ export interface TranslationDictionary {
   };
   resources: {
     screenTitle: string;
+    exercisesOverline: string;
     phraseLibraryTab: string;
     breathingTab: string;
     groundingTab: string;
+    quotesTab: string;
     educationTab: string;
+    startBreathing: string;
+    pauseSession: string;
+    reset: string;
+    startAgain: string;
+    searchPhrases: string;
+    allDistricts: string;
     phraseNonClinicalNotice: string;
     therapistDirectoryTitle: string;
     lastUpdatedLabel: string;
     staleVerificationNotice: string;
     directContactNotice: string;
+    breathingCardBody: string;
+    groundingCardBody: string;
+    quotesCardBody: string;
+    phrasesCardBody: string;
+  };
+  settings: {
+    overline: string;
+    profileTitle: string;
+    profileSubtitle: string;
+    biometricLock: string;
+    autoLock: string;
+    lockNow: string;
+    e2eeBackup: string;
+    e2eeCaption: string;
+    dataManagement: string;
+    wipeConfirm: string;
+    wipeAction: string;
+    wipeSuccess: string;
+    aboutTitle: string;
+    aboutCaption: string;
+    enabled: string;
+    disabled: string;
+    optedIn: string;
+    localOnly: string;
+    securityTitle: string;
+  };
+  conversation: {
+    screenTitle: string;
+    subtitle: string;
+    inputPlaceholder: string;
+    send: string;
+    listening: string;
+    voiceCapturedPlaceholder: string;
+    voiceReplyOn: string;
+    voiceReplyOff: string;
+    speechToSpeechHint: string;
+    tryExercise: string;
+    exerciseBreathing: string;
+    exerciseGrounding: string;
+    exerciseQuotes: string;
+    savedToJournal: string;
+    emptyTitle: string;
+    emptyBody: string;
+    typing: string;
+    journalTitle: string;
+    userLabel: string;
+    assistantLabel: string;
+    micLabel: string;
+    speakerLabel: string;
+    speaking: string;
+    startCheckIn: string;
+    startCheckInBody: string;
+  };
+  community: {
+    screenTitle: string;
+    subtitle: string;
+    localOnlyNotice: string;
+    sharePlaceholder: string;
+    shareAction: string;
+    localBadge: string;
+    emptyTitle: string;
+    therapistsShortcut: string;
   };
   emergency: {
     buttonLabel: string;

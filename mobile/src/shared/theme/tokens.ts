@@ -1,23 +1,32 @@
 /**
- * Mwizerwa AI — Brand Color System, Clash Display Typography Scale,
- * Selective Glassmorphism Tokens, and WCAG 2.1 Contrast Verification.
+ * Mwizerwa AI — Calm navy + beige design system.
  *
- * Strictly adheres to Section 2 of the Redesign Specification:
- * - Deep Navy:   #0A2239 (Primary text, navigation, strong surfaces)
- * - Warm Beige:  #E6DDD2 (Warm surfaces and secondary panels)
- * - Sage Green:  #6BAF7B (Positive emotional indicators)
- * - Soft Orange: #F2994A (Attention and highlights)
- * - Cool Gray:   #94A3B8 (Secondary information)
- * - Off White:   #F8F7F4 (Main background)
+ * Foundation only:
+ * - Deep Navy  #0A2540
+ * - Warm Sand  #F5F0E8
+ * Soft shade variations + frosted glass. No bright accents.
+ *
+ * Typography: Clash Display for headings; system sans for body reading.
  */
 
 export const BRAND_PALETTE = {
-  deepNavy: '#0A2239',
-  warmBeige: '#E6DDD2',
-  sageGreen: '#6BAF7B',
-  softOrange: '#F2994A',
-  coolGray: '#94A3B8',
-  offWhite: '#F8F7F4',
+  deepNavy: '#0A2540',
+  warmBeige: '#F5F0E8',
+  /** Soft white for contrast on navy */
+  offWhite: '#FAF7F2',
+  /** Slightly deeper sand for secondary fills */
+  sandMuted: '#E8E1D6',
+  /** Soft mid tone for secondary text on beige */
+  inkMuted: '#5C6B7A',
+  /** Soft mid tone for secondary text on navy */
+  mist: 'rgba(245, 240, 232, 0.62)',
+  /**
+   * Compatibility aliases — remapped into the navy/beige system so existing
+   * screens keep compiling without green/orange accents.
+   */
+  sageGreen: '#E8E1D6',
+  softOrange: '#D9D0C3',
+  coolGray: '#8A96A3',
 } as const;
 
 export type BrandColorHex = (typeof BRAND_PALETTE)[keyof typeof BRAND_PALETTE];
@@ -25,61 +34,69 @@ export type BrandColorHex = (typeof BRAND_PALETTE)[keyof typeof BRAND_PALETTE];
 export const colors = {
   navy: BRAND_PALETTE.deepNavy,
   beige: BRAND_PALETTE.warmBeige,
-  sage: BRAND_PALETTE.sageGreen,
+  sage: BRAND_PALETTE.sandMuted,
   orange: BRAND_PALETTE.softOrange,
   gray: BRAND_PALETTE.coolGray,
   offWhite: BRAND_PALETTE.offWhite,
 
-  background: BRAND_PALETTE.offWhite,
-  foreground: BRAND_PALETTE.deepNavy,
-  surface: BRAND_PALETTE.offWhite,
+  background: BRAND_PALETTE.deepNavy,
+  foreground: BRAND_PALETTE.warmBeige,
+  surface: 'rgba(245, 240, 232, 0.12)',
   surfaceWarm: BRAND_PALETTE.warmBeige,
   surfaceDark: BRAND_PALETTE.deepNavy,
-  accentPositive: BRAND_PALETTE.sageGreen,
+  accentPositive: BRAND_PALETTE.sandMuted,
   accentAttention: BRAND_PALETTE.softOrange,
   muted: BRAND_PALETTE.coolGray,
 } as const;
 
 export const SEMANTIC_COLORS = {
   background: {
-    canvas: BRAND_PALETTE.offWhite,
+    canvas: BRAND_PALETTE.deepNavy,
+    canvasSoft: '#0D2D4A',
     surfaceWarm: BRAND_PALETTE.warmBeige,
-    surfaceElevated: '#FFFFFF',
-    surfaceNavy: BRAND_PALETTE.deepNavy,
-    glassOverlay: 'rgba(248, 247, 244, 0.90)',
-    glassNavyOverlay: 'rgba(10, 34, 57, 0.92)',
-    modalBackdrop: 'rgba(10, 34, 57, 0.58)',
-    sageSubtle: 'rgba(107, 175, 123, 0.16)',
-    orangeSubtle: 'rgba(242, 153, 74, 0.16)',
-    beigeSubtle: 'rgba(230, 221, 210, 0.55)',
+    surfaceElevated: BRAND_PALETTE.offWhite,
+    surfaceNavy: '#0C2C48',
+    glassOverlay: 'rgba(245, 240, 232, 0.14)',
+    glassStrong: 'rgba(245, 240, 232, 0.92)',
+    glassNavyOverlay: 'rgba(10, 37, 64, 0.78)',
+    modalBackdrop: 'rgba(7, 20, 36, 0.72)',
+    sageSubtle: 'rgba(245, 240, 232, 0.18)',
+    orangeSubtle: 'rgba(245, 240, 232, 0.22)',
+    beigeSubtle: 'rgba(245, 240, 232, 0.10)',
   },
   text: {
-    primary: BRAND_PALETTE.deepNavy,
-    onNavy: BRAND_PALETTE.offWhite,
-    secondary: BRAND_PALETTE.coolGray,
+    primary: BRAND_PALETTE.warmBeige,
+    onNavy: BRAND_PALETTE.warmBeige,
+    onBeige: BRAND_PALETTE.deepNavy,
+    secondary: 'rgba(245, 240, 232, 0.58)',
+    secondaryOnBeige: BRAND_PALETTE.inkMuted,
     onAccentBadge: BRAND_PALETTE.deepNavy,
   },
   mood: {
-    positive: BRAND_PALETTE.sageGreen,
-    neutral: BRAND_PALETTE.warmBeige,
-    negative: BRAND_PALETTE.softOrange,
+    /** Soft sand — readable on navy tracks and beige cards */
+    positive: '#E8E1D6',
+    /** Mid taupe for calm neutral tone */
+    neutral: '#A89880',
+    /** Soft slate blue, still within navy family */
+    negative: '#5A738A',
   },
   action: {
-    primaryBg: BRAND_PALETTE.deepNavy,
-    primaryText: BRAND_PALETTE.offWhite,
-    secondaryBg: BRAND_PALETTE.warmBeige,
-    secondaryText: BRAND_PALETTE.deepNavy,
-    emergencyBg: BRAND_PALETTE.softOrange,
-    emergencyText: BRAND_PALETTE.deepNavy,
-    wellnessBg: BRAND_PALETTE.sageGreen,
+    primaryBg: BRAND_PALETTE.warmBeige,
+    primaryText: BRAND_PALETTE.deepNavy,
+    secondaryBg: 'rgba(245, 240, 232, 0.14)',
+    secondaryText: BRAND_PALETTE.warmBeige,
+    emergencyBg: 'rgba(245, 240, 232, 0.16)',
+    emergencyText: BRAND_PALETTE.warmBeige,
+    wellnessBg: BRAND_PALETTE.sandMuted,
     wellnessText: BRAND_PALETTE.deepNavy,
   },
   border: {
-    subtle: BRAND_PALETTE.warmBeige,
-    muted: BRAND_PALETTE.coolGray,
-    focus: BRAND_PALETTE.deepNavy,
-    attention: BRAND_PALETTE.softOrange,
-    glassLight: 'rgba(230, 221, 210, 0.85)',
+    subtle: 'rgba(245, 240, 232, 0.18)',
+    muted: 'rgba(245, 240, 232, 0.28)',
+    focus: BRAND_PALETTE.warmBeige,
+    attention: 'rgba(245, 240, 232, 0.4)',
+    glassLight: 'rgba(245, 240, 232, 0.22)',
+    onBeige: 'rgba(10, 37, 64, 0.08)',
   },
 } as const;
 
@@ -88,89 +105,78 @@ export const FONT_FAMILIES = {
   displaySemibold: 'ClashDisplay-Semibold',
   displayMedium: 'ClashDisplay-Medium',
   displayRegular: 'ClashDisplay-Regular',
-  bodyFallback: 'ClashDisplay-Regular',
+  body: 'System',
+  bodyFallback: 'System',
 } as const;
 
 export const TYPOGRAPHY_SCALE = {
   display: {
     fontFamily: FONT_FAMILIES.displaySemibold,
-    fontSize: 38,
-    lineHeight: 44,
-    fontWeight: '600' as const,
-    letterSpacing: -0.6,
+    fontSize: 36,
+    lineHeight: 42,
+    letterSpacing: -0.7,
   },
   largeHeading: {
     fontFamily: FONT_FAMILIES.displaySemibold,
-    fontSize: 32,
-    lineHeight: 38,
-    fontWeight: '600' as const,
+    fontSize: 30,
+    lineHeight: 36,
     letterSpacing: -0.5,
   },
   pageHeading: {
     fontFamily: FONT_FAMILIES.displaySemibold,
-    fontSize: 27,
-    lineHeight: 33,
-    fontWeight: '600' as const,
-    letterSpacing: -0.3,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.35,
   },
   sectionHeading: {
     fontFamily: FONT_FAMILIES.displaySemibold,
-    fontSize: 21,
-    lineHeight: 27,
-    fontWeight: '600' as const,
+    fontSize: 20,
+    lineHeight: 26,
     letterSpacing: -0.2,
   },
   cardTitle: {
     fontFamily: FONT_FAMILIES.displayMedium,
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '500' as const,
+    fontSize: 17,
+    lineHeight: 23,
     letterSpacing: -0.1,
   },
   bodyLarge: {
-    fontFamily: FONT_FAMILIES.displayRegular,
+    fontFamily: FONT_FAMILIES.body,
     fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '400' as const,
+    lineHeight: 25,
   },
   body: {
-    fontFamily: FONT_FAMILIES.displayRegular,
+    fontFamily: FONT_FAMILIES.body,
     fontSize: 15,
-    lineHeight: 22,
-    fontWeight: '400' as const,
+    lineHeight: 23,
   },
   secondary: {
-    fontFamily: FONT_FAMILIES.displayRegular,
+    fontFamily: FONT_FAMILIES.body,
     fontSize: 13,
     lineHeight: 19,
-    fontWeight: '400' as const,
   },
   label: {
     fontFamily: FONT_FAMILIES.displayMedium,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '500' as const,
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
   },
   caption: {
-    fontFamily: FONT_FAMILIES.displayRegular,
+    fontFamily: FONT_FAMILIES.body,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '400' as const,
   },
   smallLabel: {
     fontFamily: FONT_FAMILIES.displayMedium,
     fontSize: 11,
     lineHeight: 14,
-    fontWeight: '500' as const,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   button: {
     fontFamily: FONT_FAMILIES.displaySemibold,
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: '600' as const,
-    letterSpacing: 0.25,
+    letterSpacing: 0.2,
   },
 } as const;
 
@@ -186,10 +192,10 @@ export const SPACING = {
 } as const;
 
 export const BORDER_RADIUS = {
-  xs: 6,
-  sm: 10,
-  md: 16,
-  lg: 22,
+  xs: 8,
+  sm: 12,
+  md: 18,
+  lg: 24,
   xl: 28,
   xxl: 36,
   pill: 999,
@@ -197,46 +203,46 @@ export const BORDER_RADIUS = {
 
 export const SHADOWS = {
   subtle: {
-    shadowColor: BRAND_PALETTE.deepNavy,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
+    shadowColor: '#020910',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 3,
   },
   floating: {
-    shadowColor: BRAND_PALETTE.deepNavy,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 6,
+    shadowColor: '#020910',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.28,
+    shadowRadius: 28,
+    elevation: 8,
   },
 } as const;
 
-/**
- * Selective glassmorphism surfaces used ONLY for:
- * 1. Floating navigation bar
- * 2. Modal overlays & bottom sheets
- * 3. Contextual floating controls
- * 4. Selected focal dashboard hero panel
- */
 export const SELECTIVE_GLASS_SURFACES = {
   floatingNav: {
-    backgroundColor: SEMANTIC_COLORS.background.glassOverlay,
-    borderColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: 'rgba(245, 240, 232, 0.12)',
+    borderColor: 'rgba(245, 240, 232, 0.22)',
     borderWidth: 1,
     borderRadius: BORDER_RADIUS.xl,
     ...SHADOWS.floating,
   },
   modalCard: {
-    backgroundColor: BRAND_PALETTE.offWhite,
-    borderColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: 'rgba(245, 240, 232, 0.94)',
+    borderColor: 'rgba(245, 240, 232, 0.55)',
     borderWidth: 1,
     borderRadius: BORDER_RADIUS.xl,
     ...SHADOWS.floating,
   },
   focalDashboardPanel: {
-    backgroundColor: SEMANTIC_COLORS.background.glassOverlay,
-    borderColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: 'rgba(245, 240, 232, 0.12)',
+    borderColor: 'rgba(245, 240, 232, 0.2)',
+    borderWidth: 1,
+    borderRadius: BORDER_RADIUS.xl,
+    ...SHADOWS.subtle,
+  },
+  solidGlass: {
+    backgroundColor: 'rgba(245, 240, 232, 0.94)',
+    borderColor: 'rgba(245, 240, 232, 0.55)',
     borderWidth: 1,
     borderRadius: BORDER_RADIUS.xl,
     ...SHADOWS.subtle,

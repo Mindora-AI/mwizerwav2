@@ -1,22 +1,9 @@
 /**
- * Mwizerwa AI — Grouped Settings, Security, Biometrics & Privacy Experience (Section 9).
- *
- * Organized into:
- * 1. Application Profile & Local Vault Status
- * 2. Language Preferences (Kinyarwanda, English, Français)
- * 3. Security, Biometrics & Inactivity Auto-Lock
- * 4. Privacy & Optional Zero-Knowledge E2EE Backup
- * 5. Local Data Management (Export & Confirmed Local Data Wipe)
- * 6. About Mwizerwa AI & Version Metadata
+ * Settings / Profile — language, biometrics, privacy, local data.
  */
 
 import { useState, type JSX } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { SupportedLanguage } from '../../src/localization/types.ts';
 import {
@@ -46,13 +33,14 @@ export default function SettingsScreen(): JSX.Element {
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
   const [emergencyModalVisible, setEmergencyModalVisible] = useState<boolean>(false);
 
-  const handleSwitchLanguage = (lang: SupportedLanguage): void => {
-    store.setLanguage(lang);
-  };
+  const profileSubtitle = dict.settings.profileSubtitle.replace(
+    '{count}',
+    String(state.entries.length),
+  );
 
   return (
     <ScreenContainer
-      overline="PREFERENCES & PRIVACY VAULT"
+      overline={dict.settings.overline}
       title={dict.navigation.settings}
       subtitle={dict.onboarding.privacyProtectionTitle}
       emergencyLabel={dict.navigation.emergency114}
@@ -61,38 +49,30 @@ export default function SettingsScreen(): JSX.Element {
     >
       {feedbackToast ? <MoodBadge mood="positive" label={feedbackToast} /> : null}
 
-      {/* 1. Application Profile & Local Vault Status */}
       <NavyFeatureCard>
-        <View style={styles.rowBetween}>
-          <View style={styles.profileBadgeRow}>
-            <View style={styles.avatarOrb}>
-              <AppIcon name="shield-check" size={22} color={BRAND_PALETTE.deepNavy} />
-            </View>
-            <View>
-              <Text style={styles.profileTitle}>Local Private Vault</Text>
-              <Text style={styles.profileSubtitle}>
-                Zero cloud account required • {state.entries.length} local entries
-              </Text>
-            </View>
+        <View style={styles.profileBadgeRow}>
+          <View style={styles.avatarOrb}>
+            <AppIcon name="shield-check" size={22} color={BRAND_PALETTE.deepNavy} />
+          </View>
+          <View style={styles.profileTextCol}>
+            <Text style={styles.profileTitle}>{dict.settings.profileTitle}</Text>
+            <Text style={styles.profileSubtitle}>{profileSubtitle}</Text>
           </View>
         </View>
       </NavyFeatureCard>
 
-      {/* 2. Language Preferences */}
       <WarmSurfaceCard>
-        <View style={styles.sectionHeaderRow}>
-          <View style={styles.iconTitleRow}>
-            <AppIcon name="globe" size={17} color={BRAND_PALETTE.deepNavy} />
-            <Text style={styles.cardHeading}>{dict.onboarding.selectLanguagePrompt}</Text>
-          </View>
+        <View style={styles.iconTitleRow}>
+          <AppIcon name="globe" size={17} color={BRAND_PALETTE.deepNavy} />
+          <Text style={styles.cardHeading}>{dict.onboarding.selectLanguagePrompt}</Text>
         </View>
 
         <View style={styles.langRow}>
           {(
             [
-              { code: 'rw', label: 'Ikinyarwanda' },
-              { code: 'en', label: 'English' },
-              { code: 'fr', label: 'Français' },
+              { code: 'rw' as SupportedLanguage, label: 'Ikinyarwanda' },
+              { code: 'en' as SupportedLanguage, label: 'English' },
+              { code: 'fr' as SupportedLanguage, label: 'Français' },
             ] as const
           ).map((item) => {
             const isSelected = state.language === item.code;
@@ -101,11 +81,8 @@ export default function SettingsScreen(): JSX.Element {
                 key={item.code}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
-                onPress={() => handleSwitchLanguage(item.code)}
-                style={[
-                  styles.langTile,
-                  isSelected ? styles.langTileActive : null,
-                ]}
+                onPress={() => store.setLanguage(item.code)}
+                style={[styles.langTile, isSelected ? styles.langTileActive : null]}
               >
                 <Text
                   style={[
@@ -121,18 +98,17 @@ export default function SettingsScreen(): JSX.Element {
         </View>
       </WarmSurfaceCard>
 
-      {/* 3. Security & Biometrics */}
       <OutlinedEditorialCard>
         <View style={styles.iconTitleRow}>
           <AppIcon name="lock" size={17} color={BRAND_PALETTE.deepNavy} />
-          <Text style={styles.cardHeading}>Security & Biometrics</Text>
+          <Text style={styles.cardHeading}>{dict.settings.securityTitle}</Text>
         </View>
         <Text style={styles.bodyText}>{dict.onboarding.setupBiometricsPrompt}</Text>
 
         <View style={styles.settingControlRow}>
-          <Text style={styles.settingLabel}>Biometric App Lock</Text>
+          <Text style={styles.settingLabel}>{dict.settings.biometricLock}</Text>
           <PrimaryButton
-            label={state.biometricEnabled ? 'Enabled' : 'Disabled'}
+            label={state.biometricEnabled ? dict.settings.enabled : dict.settings.disabled}
             icon="lock"
             compact
             variant={state.biometricEnabled ? 'sage' : 'warm'}
@@ -140,7 +116,7 @@ export default function SettingsScreen(): JSX.Element {
           />
         </View>
 
-        <Text style={styles.settingSubLabel}>Auto-Lock Inactivity Timeout</Text>
+        <Text style={styles.settingSubLabel}>{dict.settings.autoLock}</Text>
         <View style={styles.timeoutRow}>
           {([60, 120, 300] as const).map((sec) => {
             const active = state.inactivityTimeoutSeconds === sec;
@@ -149,10 +125,7 @@ export default function SettingsScreen(): JSX.Element {
                 key={String(sec)}
                 accessibilityRole="button"
                 onPress={() => store.setInactivityTimeoutSeconds(sec)}
-                style={[
-                  styles.timeoutChip,
-                  active ? styles.timeoutChipActive : null,
-                ]}
+                style={[styles.timeoutChip, active ? styles.timeoutChipActive : null]}
               >
                 <Text
                   style={[
@@ -168,7 +141,7 @@ export default function SettingsScreen(): JSX.Element {
         </View>
 
         <PrimaryButton
-          label="Lock Application Now"
+          label={dict.settings.lockNow}
           icon="lock"
           compact
           variant="navy"
@@ -179,7 +152,6 @@ export default function SettingsScreen(): JSX.Element {
         />
       </OutlinedEditorialCard>
 
-      {/* 4. Privacy & Optional Zero-Knowledge E2EE Backup */}
       <GlassFocalCard>
         <View style={styles.iconTitleRow}>
           <AppIcon name="shield-check" size={17} color={BRAND_PALETTE.deepNavy} />
@@ -189,13 +161,11 @@ export default function SettingsScreen(): JSX.Element {
 
         <View style={styles.settingControlRow}>
           <View style={styles.flexCol}>
-            <Text style={styles.settingLabel}>Optional E2EE Cloud Backup</Text>
-            <Text style={styles.captionText}>
-              Client-encrypted AES-256-GCM ciphertext only
-            </Text>
+            <Text style={styles.settingLabel}>{dict.settings.e2eeBackup}</Text>
+            <Text style={styles.captionText}>{dict.settings.e2eeCaption}</Text>
           </View>
           <PrimaryButton
-            label={state.e2eeBackupOptIn ? 'Opted In' : 'Local Only'}
+            label={state.e2eeBackupOptIn ? dict.settings.optedIn : dict.settings.localOnly}
             compact
             variant={state.e2eeBackupOptIn ? 'sage' : 'warm'}
             onPress={() => store.setE2eeBackupOptIn(!state.e2eeBackupOptIn)}
@@ -203,14 +173,19 @@ export default function SettingsScreen(): JSX.Element {
         </View>
       </GlassFocalCard>
 
-      {/* 5. Local Data Management */}
       <OutlinedEditorialCard>
         <View style={styles.iconTitleRow}>
           <AppIcon name="notebook" size={17} color={BRAND_PALETTE.deepNavy} />
-          <Text style={styles.cardHeading}>Data Management</Text>
+          <Text style={styles.cardHeading}>{dict.settings.dataManagement}</Text>
         </View>
 
         <View style={styles.dataActionsStack}>
+          <PrimaryButton
+            label={dict.navigation.community}
+            icon="users"
+            variant="warm"
+            onPress={() => router.push('/(main)/community')}
+          />
           <PrimaryButton
             label={dict.reports.screenTitle}
             icon="share"
@@ -220,9 +195,7 @@ export default function SettingsScreen(): JSX.Element {
 
           {confirmWipeVisible ? (
             <WarmSurfaceCard>
-              <Text style={styles.bodyText}>
-                Permanently delete all local journal entries and encrypted audio files from this device?
-              </Text>
+              <Text style={styles.bodyText}>{dict.settings.wipeConfirm}</Text>
               <View style={styles.confirmRow}>
                 <PrimaryButton
                   label={dict.common.delete}
@@ -232,7 +205,7 @@ export default function SettingsScreen(): JSX.Element {
                   onPress={() => {
                     void store.wipeAllLocalJournalData().then(() => {
                       setConfirmWipeVisible(false);
-                      setFeedbackToast('All local journal entries and audio files were wiped.');
+                      setFeedbackToast(dict.settings.wipeSuccess);
                     });
                   }}
                 />
@@ -246,7 +219,7 @@ export default function SettingsScreen(): JSX.Element {
             </WarmSurfaceCard>
           ) : (
             <PrimaryButton
-              label="Delete All Local Journal Data"
+              label={dict.settings.wipeAction}
               icon="trash"
               variant="outline"
               onPress={() => setConfirmWipeVisible(true)}
@@ -255,12 +228,9 @@ export default function SettingsScreen(): JSX.Element {
         </View>
       </OutlinedEditorialCard>
 
-      {/* 6. About Mwizerwa AI */}
       <WarmSurfaceCard>
-        <Text style={styles.cardHeading}>About Mwizerwa AI</Text>
-        <Text style={styles.captionText}>
-          Version 1.0.0 • Expo SDK 58 • SQLCipher AES-256 • Sentiment Adapter: mock-deterministic-v1
-        </Text>
+        <Text style={styles.cardHeading}>{dict.settings.aboutTitle}</Text>
+        <Text style={styles.captionText}>{dict.settings.aboutCaption}</Text>
         <Text style={styles.captionText}>{dict.common.philosophy}</Text>
       </WarmSurfaceCard>
 
@@ -283,11 +253,6 @@ export default function SettingsScreen(): JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  rowBetween: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
   profileBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -297,23 +262,22 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: BRAND_PALETTE.sageGreen,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  profileTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
   profileTitle: {
     ...TYPOGRAPHY_SCALE.cardTitle,
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   profileSubtitle: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.warmBeige,
+    color: BRAND_PALETTE.mist,
     marginTop: 2,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
   },
   iconTitleRow: {
     flexDirection: 'row',
@@ -323,6 +287,7 @@ const styles = StyleSheet.create({
   cardHeading: {
     ...TYPOGRAPHY_SCALE.cardTitle,
     color: BRAND_PALETTE.deepNavy,
+    flexShrink: 1,
   },
   bodyText: {
     ...TYPOGRAPHY_SCALE.body,
@@ -330,7 +295,7 @@ const styles = StyleSheet.create({
   },
   captionText: {
     ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
   },
   langRow: {
     flexDirection: 'row',
@@ -339,13 +304,13 @@ const styles = StyleSheet.create({
   },
   langTile: {
     flex: 1,
-    backgroundColor: BRAND_PALETTE.offWhite,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     paddingVertical: 11,
     borderRadius: BORDER_RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: BRAND_PALETTE.warmBeige,
+    borderColor: 'rgba(10, 37, 64, 0.08)',
   },
   langTileActive: {
     backgroundColor: BRAND_PALETTE.deepNavy,
@@ -356,7 +321,7 @@ const styles = StyleSheet.create({
     color: BRAND_PALETTE.deepNavy,
   },
   langTileTextActive: {
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   settingControlRow: {
     flexDirection: 'row',
@@ -374,7 +339,7 @@ const styles = StyleSheet.create({
   },
   settingSubLabel: {
     ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.coolGray,
+    color: BRAND_PALETTE.inkMuted,
     marginTop: SPACING.xs,
   },
   timeoutRow: {
@@ -384,7 +349,7 @@ const styles = StyleSheet.create({
   },
   timeoutChip: {
     flex: 1,
-    backgroundColor: BRAND_PALETTE.warmBeige,
+    backgroundColor: BRAND_PALETTE.sandMuted,
     paddingVertical: 8,
     borderRadius: BORDER_RADIUS.pill,
     alignItems: 'center',
@@ -397,7 +362,7 @@ const styles = StyleSheet.create({
     color: BRAND_PALETTE.deepNavy,
   },
   timeoutChipTextActive: {
-    color: BRAND_PALETTE.offWhite,
+    color: BRAND_PALETTE.warmBeige,
   },
   dataActionsStack: {
     gap: SPACING.sm,

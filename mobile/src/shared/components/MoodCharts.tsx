@@ -17,6 +17,7 @@ import {
   SPACING,
   TYPOGRAPHY_SCALE,
 } from '../theme/tokens.ts';
+import { moodEmoji } from '../theme/moodEmojis.ts';
 import { AppIcon } from './IconSystem.tsx';
 
 function getMoodColor(mood: SentimentLabel | 'none'): string {
@@ -149,15 +150,15 @@ export const MoodTrendChart: FC<MoodTrendChartProps> = ({
 
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: SEMANTIC_COLORS.mood.positive }]} />
+          <Text style={styles.legendEmoji}>{moodEmoji('positive')}</Text>
           <Text style={styles.legendText}>{moodLabels.positive}</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: SEMANTIC_COLORS.mood.neutral }]} />
+          <Text style={styles.legendEmoji}>{moodEmoji('neutral')}</Text>
           <Text style={styles.legendText}>{moodLabels.neutral}</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: SEMANTIC_COLORS.mood.negative }]} />
+          <Text style={styles.legendEmoji}>{moodEmoji('negative')}</Text>
           <Text style={styles.legendText}>{moodLabels.negative}</Text>
         </View>
       </View>
@@ -235,19 +236,7 @@ export const SentimentDistributionChart: FC<SentimentDistributionChartProps> = (
           ] as const
         ).map(([key, count, pct, label]) => (
           <View key={key} style={styles.breakdownCard}>
-            <View
-              style={[
-                styles.legendSwatch,
-                {
-                  backgroundColor:
-                    key === 'positive'
-                      ? SEMANTIC_COLORS.mood.positive
-                      : key === 'negative'
-                        ? SEMANTIC_COLORS.mood.negative
-                        : SEMANTIC_COLORS.mood.neutral,
-                },
-              ]}
-            />
+            <Text style={styles.legendEmoji}>{moodEmoji(key)}</Text>
             <Text style={styles.breakdownCount}>{count}</Text>
             <Text style={styles.breakdownPct}>
               {hasSufficientData && pct !== null ? `${pct}%` : '—'}
@@ -453,6 +442,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  legendEmoji: {
+    fontSize: 14,
   },
   legendSwatch: {
     width: 10,

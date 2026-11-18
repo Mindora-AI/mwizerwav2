@@ -104,6 +104,18 @@ CREATE TABLE IF NOT EXISTS encrypted_sync_records (
 
 CREATE INDEX IF NOT EXISTS ix_sync_vault_version
     ON encrypted_sync_records (device_vault_id, version_number);
+
+CREATE TABLE IF NOT EXISTS device_profiles (
+    device_vault_id TEXT PRIMARY KEY NOT NULL,
+    language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('rw', 'en', 'fr')),
+    theme_mode TEXT NOT NULL DEFAULT 'dark' CHECK (theme_mode IN ('light', 'dark')),
+    display_name TEXT,
+    avatar_data_uri TEXT,
+    biometric_enabled INTEGER NOT NULL DEFAULT 1 CHECK (biometric_enabled IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL
+);
 """
 
 
@@ -597,6 +609,144 @@ class DatabaseManager:
             }
             for r in rows
         ]
+
+    @staticmethod
+    def _map_device_profile(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "device_vault_id": row["device_vault_id"],
+            "language": row["language"],
+            "theme_mode": row["theme_mode"],
+            "display_name": row["display_name"],
+            "avatar_data_uri": row["avatar_data_uri"],
+            "biometric_enabled": bool(row["biometric_enabled"]),
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "last_seen_at": row["last_seen_at"],
+        }
+
+    def get_device_profile(self, device_vault_id: str) -> dict[str, Any] | None:
+        with self.transaction() as cur:
+            cur.execute(
+                "SELECT * FROM device_profiles WHERE device_vault_id = ?",
+                (device_vault_id,),
+            )
+            row = cur.fetchone()
+        return self._map_device_profile(row) if row else None
+
+    def upsert_device_profile(
+        self,
+        device_vault_id: str,
+        language: str = "en",
+        theme_mode: str = "dark",
+        biometric_enabled: bool = True,
+        display_name: str | None = None,
+    ) -> dict[str, Any]:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self.transaction() as cur:
+            cur.execute(
+                "SELECT * FROM device_profiles WHERE device_vault_id = ?",
+                (device_vault_id,),
+            )
+            existing = cur.fetchone()
+            if existing:
+                cur.execute(
+                    """
+                    UPDATE device_profiles
+                    SET language = ?,
+                        theme_mode = ?,
+                        biometric_enabled = ?,
+                        display_name = COALESCE(?, display_name),
+                        last_seen_at = ?,
+                        updated_at = ?
+                    WHERE device_vault_id = ?
+                    """,
+                    (
+                        language,
+                        theme_mode,
+                        1 if biometric_enabled else 0,
+                        display_name,
+                        now_iso,
+                        now_iso,
+                        device_vault_id,
+                    ),
+                )
+            else:
+                cur.execute(
+                    """
+                    INSERT INTO device_profiles (
+                        device_vault_id, language, theme_mode, display_name,
+                        avatar_data_uri, biometric_enabled, created_at, updated_at, last_seen_at
+                    ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)
+                    """,
+                    (
+                        device_vault_id,
+                        language,
+                        theme_mode,
+                        display_name,
+                        1 if biometric_enabled else 0,
+                        now_iso,
+                        now_iso,
+                        now_iso,
+                    ),
+                )
+            cur.execute(
+                "SELECT * FROM device_profiles WHERE device_vault_id = ?",
+                (device_vault_id,),
+            )
+            row = cur.fetchone()
+        assert row is not None
+        return self._map_device_profile(row)
+
+    def update_device_profile(
+        self,
+        device_vault_id: str,
+        language: str | None = None,
+        theme_mode: str | None = None,
+        display_name: str | None = None,
+        avatar_data_uri: str | None = None,
+        biometric_enabled: bool | None = None,
+    ) -> dict[str, Any]:
+        existing = self.get_device_profile(device_vault_id)
+        if existing is None:
+            return self.upsert_device_profile(
+                device_vault_id=device_vault_id,
+                language=language or "en",
+                theme_mode=theme_mode or "dark",
+                biometric_enabled=True if biometric_enabled is None else biometric_enabled,
+                display_name=display_name,
+            )
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self.transaction() as cur:
+            cur.execute(
+                """
+                UPDATE device_profiles
+                SET language = COALESCE(?, language),
+                    theme_mode = COALESCE(?, theme_mode),
+                    display_name = COALESCE(?, display_name),
+                    avatar_data_uri = COALESCE(?, avatar_data_uri),
+                    biometric_enabled = COALESCE(?, biometric_enabled),
+                    updated_at = ?,
+                    last_seen_at = ?
+                WHERE device_vault_id = ?
+                """,
+                (
+                    language,
+                    theme_mode,
+                    display_name,
+                    avatar_data_uri,
+                    None if biometric_enabled is None else (1 if biometric_enabled else 0),
+                    now_iso,
+                    now_iso,
+                    device_vault_id,
+                ),
+            )
+            cur.execute(
+                "SELECT * FROM device_profiles WHERE device_vault_id = ?",
+                (device_vault_id,),
+            )
+            row = cur.fetchone()
+        assert row is not None
+        return self._map_device_profile(row)
 
 
 db_manager = DatabaseManager(":memory:")

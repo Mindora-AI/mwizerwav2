@@ -33,6 +33,7 @@ export default function BiometricLockScreen(): JSX.Element {
     try {
       await store.biometricService.authenticateAndUnlock(dict.auth.useFingerprint);
       store.setSessionLocked(false);
+      void store.syncWithBackend('unlock');
       router.replace('/(main)');
     } catch (err) {
       const friendly = toUserFacingError(err, state.language);

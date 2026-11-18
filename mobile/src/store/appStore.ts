@@ -27,6 +27,7 @@ import {
   createConversationId,
   type ConversationMessage,
   type ConversationMessageSource,
+  type WellnessExerciseId,
 } from '../features/conversation/conversationTypes.ts';
 import { EmergencySupportService } from '../features/emergency-support/emergencySupportService.ts';
 import { TherapistDirectoryService } from '../features/therapist-directory/therapistDirectoryService.ts';
@@ -35,7 +36,11 @@ import {
   type SupportedLanguage,
   type TranslationDictionary,
 } from '../localization/index.ts';
-import { CompanionApiClient } from '../services/api/companionApiClient.ts';
+import {
+  CompanionApiClient,
+  FetchHttpTransport,
+  resolveApiBaseUrl,
+} from '../services/api/companionApiClient.ts';
 import { PlaceholderConversationResponder } from '../services/ai/placeholderConversationResponder.ts';
 import {
   DeterministicMockSentimentAnalyzer,
@@ -47,9 +52,20 @@ import {
 } from '../services/audio/speechInterface.ts';
 import { VoiceJournalService } from '../services/audio/voiceRecorderService.ts';
 import { WeeklyPdfReportService } from '../services/export/weeklyPdfReportService.ts';
+import type { AppThemeMode } from '../shared/theme/appTheme.ts';
+
+function createVaultToken(): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let out = 'mwz_';
+  for (let i = 0; i < 40; i += 1) {
+    out += alphabet[Math.floor(Math.random() * alphabet.length)] ?? 'x';
+  }
+  return out;
+}
 
 export interface AppGlobalState {
   readonly language: SupportedLanguage;
+  readonly themeMode: AppThemeMode;
   readonly isOnboardingCompleted: boolean;
   readonly isSessionLocked: boolean;
   readonly isOfflineMode: boolean;
@@ -68,6 +84,12 @@ export interface AppGlobalState {
   readonly isListening: boolean;
   readonly isSpeaking: boolean;
   readonly communityPosts: readonly CommunityPost[];
+  readonly profileDisplayName: string;
+  readonly profileAvatarUri: string | null;
+  readonly vaultToken: string;
+  readonly backendConnected: boolean;
+  readonly backendSyncStatus: 'idle' | 'syncing' | 'ok' | 'error';
+  readonly backendError: string | null;
 }
 
 type StateListener = (state: AppGlobalState) => void;
@@ -89,6 +111,7 @@ export class MwizerwaAppStore {
 
   private state: AppGlobalState = {
     language: 'rw',
+    themeMode: 'dark',
     isOnboardingCompleted: false,
     isSessionLocked: false,
     isOfflineMode: false,
@@ -107,6 +130,12 @@ export class MwizerwaAppStore {
     isListening: false,
     isSpeaking: false,
     communityPosts: SEEDED_COMMUNITY_POSTS,
+    profileDisplayName: 'Mwizerwa',
+    profileAvatarUri: null,
+    vaultToken: createVaultToken(),
+    backendConnected: false,
+    backendSyncStatus: 'idle',
+    backendError: null,
   };
 
   private readonly listeners = new Set<StateListener>();
@@ -132,11 +161,12 @@ export class MwizerwaAppStore {
     this.conversationResponder = new PlaceholderConversationResponder();
     this.speechToText = new PlaceholderSpeechToText();
     this.textToSpeech = new PlaceholderTextToSpeech();
-    // Offline-first: leave transport null until the AI/backend engineer injects FetchHttpTransport.
     this.companionApi = new CompanionApiClient({
-      baseUrl: 'https://api.mwizerwa.rw',
-      transport: null,
+      baseUrl: resolveApiBaseUrl(),
+      transport: new FetchHttpTransport(),
+      timeoutMs: 3500,
     });
+    this.companionApi.setVaultToken(this.state.vaultToken);
   }
 
   public async ensureInitialized(): Promise<void> {
@@ -155,6 +185,7 @@ export class MwizerwaAppStore {
           isDbReady: true,
         };
         this.emit();
+        void this.syncWithBackend('boot');
       })();
     }
     await this.initPromise;
@@ -184,11 +215,122 @@ export class MwizerwaAppStore {
   public setLanguage(language: SupportedLanguage): void {
     this.state = { ...this.state, language };
     this.emit();
+    void this.pushProfileToBackend();
+  }
+
+  public setThemeMode(themeMode: AppThemeMode): void {
+    this.state = { ...this.state, themeMode };
+    this.emit();
+    void this.pushProfileToBackend();
+  }
+
+  public setProfileDisplayName(name: string): void {
+    this.state = { ...this.state, profileDisplayName: name.trim() || 'Mwizerwa' };
+    this.emit();
+    void this.pushProfileToBackend();
+  }
+
+  public setProfileAvatarUri(uri: string | null): void {
+    this.state = { ...this.state, profileAvatarUri: uri };
+    this.emit();
+    void this.pushProfileToBackend();
   }
 
   public completeOnboarding(): void {
     this.state = { ...this.state, isOnboardingCompleted: true };
     this.emit();
+    void this.syncWithBackend('onboarding');
+  }
+
+  public async syncWithBackend(
+    reason: 'boot' | 'onboarding' | 'unlock' | 'manual' = 'manual',
+  ): Promise<void> {
+    this.state = {
+      ...this.state,
+      backendSyncStatus: 'syncing',
+      backendError: null,
+    };
+    this.emit();
+    this.companionApi.setVaultToken(this.state.vaultToken);
+    try {
+      const healthy = await this.companionApi.healthCheck();
+      if (!healthy) {
+        throw new Error('BACKEND_UNREACHABLE');
+      }
+      await this.companionApi.fetchConfiguration().catch(() => null);
+      const session = await this.companionApi.registerSession({
+        language: this.state.language,
+        themeMode: this.state.themeMode,
+        biometricEnabled: this.state.biometricEnabled,
+        displayName: this.state.profileDisplayName,
+      });
+      if (session.profile) {
+        this.applyRemoteProfile(session.profile);
+      }
+      const remotePosts = await this.companionApi.fetchCommunityPosts().catch(() => null);
+      this.state = {
+        ...this.state,
+        backendConnected: true,
+        backendSyncStatus: 'ok',
+        backendError: null,
+        isOfflineMode: false,
+        communityPosts:
+          remotePosts && remotePosts.length > 0 ? remotePosts : this.state.communityPosts,
+      };
+      this.emit();
+      void reason;
+    } catch (err) {
+      this.state = {
+        ...this.state,
+        backendConnected: false,
+        backendSyncStatus: 'error',
+        backendError: err instanceof Error ? err.message : 'BACKEND_SYNC_FAILED',
+        isOfflineMode: true,
+      };
+      this.emit();
+    }
+  }
+
+  private applyRemoteProfile(profile: {
+    readonly language?: SupportedLanguage;
+    readonly theme_mode?: AppThemeMode;
+    readonly display_name?: string | null;
+    readonly avatar_data_uri?: string | null;
+    readonly biometric_enabled?: boolean;
+  }): void {
+    this.state = {
+      ...this.state,
+      language: profile.language ?? this.state.language,
+      themeMode: profile.theme_mode ?? this.state.themeMode,
+      profileDisplayName: profile.display_name ?? this.state.profileDisplayName,
+      profileAvatarUri: profile.avatar_data_uri ?? this.state.profileAvatarUri,
+      biometricEnabled:
+        typeof profile.biometric_enabled === 'boolean'
+          ? profile.biometric_enabled
+          : this.state.biometricEnabled,
+    };
+  }
+
+  private async pushProfileToBackend(): Promise<void> {
+    try {
+      this.companionApi.setVaultToken(this.state.vaultToken);
+      await this.companionApi.updateProfile({
+        language: this.state.language,
+        themeMode: this.state.themeMode,
+        displayName: this.state.profileDisplayName,
+        avatarDataUri: this.state.profileAvatarUri,
+        biometricEnabled: this.state.biometricEnabled,
+      });
+      this.state = {
+        ...this.state,
+        backendConnected: true,
+        backendSyncStatus: 'ok',
+        backendError: null,
+      };
+      this.emit();
+    } catch {
+      // Offline-first: local preference changes remain valid.
+    }
   }
 
   public setSessionLocked(locked: boolean): void {
@@ -220,6 +362,7 @@ export class MwizerwaAppStore {
     this.state = { ...this.state, biometricEnabled: enabled };
     void this.biometricService.configureBiometricLock(enabled);
     this.emit();
+    void this.pushProfileToBackend();
   }
 
   public setInactivityTimeoutSeconds(seconds: number): void {
@@ -231,6 +374,15 @@ export class MwizerwaAppStore {
   public setTodayQuickMood(mood: SentimentLabel | null): void {
     this.state = { ...this.state, todayQuickMood: mood };
     this.emit();
+    if (mood) {
+      const today = new Date().toISOString().slice(0, 10);
+      void this.companionApi
+        .submitMoodAggregates({
+          period: 'daily',
+          points: [{ date: today, sentiment: mood, count: 1 }],
+        })
+        .catch(() => undefined);
+    }
   }
 
   public async refreshEntries(): Promise<readonly JournalEntryRecord[]> {
@@ -245,6 +397,13 @@ export class MwizerwaAppStore {
     await this.ensureInitialized();
     const created = await this.journalRepository.createEntry(input);
     await this.refreshEntries();
+    void this.companionApi
+      .acknowledgeJournalSave({
+        clientEntryId: created.id,
+        language: this.state.language,
+        entryType: input.entryType === 'voice' ? 'voice' : 'text',
+      })
+      .catch(() => undefined);
     return created;
   }
 
@@ -389,25 +548,47 @@ export class MwizerwaAppStore {
 
     try {
       await new Promise<void>((resolve) => {
-        setTimeout(resolve, 220);
+        setTimeout(resolve, 180);
       });
-      const reply = await this.conversationResponder.respond({
-        message: content,
-        language: this.state.language,
-        sessionId: this.state.conversationSessionId,
-        history: this.state.conversationMessages,
-      });
+
+      let replyText: string;
+      let recommendedExercise: WellnessExerciseId | null = null;
+      let sentimentPlaceholder: SentimentLabel = 'neutral';
+      let isPlaceholder = true;
+
+      try {
+        const apiReply = await this.companionApi.sendConversationMessage({
+          message: content,
+          language: this.state.language,
+          sessionId: this.state.conversationSessionId,
+        });
+        replyText = apiReply.reply_text;
+        recommendedExercise = apiReply.recommended_exercise;
+        sentimentPlaceholder = apiReply.sentiment_placeholder;
+        isPlaceholder = apiReply.is_placeholder;
+      } catch {
+        const localReply = await this.conversationResponder.respond({
+          message: content,
+          language: this.state.language,
+          sessionId: this.state.conversationSessionId,
+          history: this.state.conversationMessages,
+        });
+        replyText = localReply.replyText;
+        recommendedExercise = localReply.recommendedExercise;
+        sentimentPlaceholder = localReply.sentimentPlaceholder;
+        isPlaceholder = localReply.isPlaceholder;
+      }
 
       const assistantMessage: ConversationMessage = {
         id: createConversationId('msg'),
         role: 'assistant',
-        content: reply.replyText,
+        content: replyText,
         createdAt: new Date().toISOString(),
         status: 'ready',
         source,
-        recommendation: toExerciseRecommendation(reply.recommendedExercise),
-        sentimentPlaceholder: reply.sentimentPlaceholder,
-        isPlaceholderReply: reply.isPlaceholder,
+        recommendation: toExerciseRecommendation(recommendedExercise),
+        sentimentPlaceholder,
+        isPlaceholderReply: isPlaceholder,
       };
 
       const nextMessages = [...this.state.conversationMessages, assistantMessage];
@@ -418,7 +599,7 @@ export class MwizerwaAppStore {
       };
       this.emit();
 
-      await this.persistConversationToJournal(nextMessages, reply.sentimentPlaceholder);
+      await this.persistConversationToJournal(nextMessages, sentimentPlaceholder);
 
       if (this.state.voiceReplyEnabled) {
         this.state = { ...this.state, isSpeaking: true };

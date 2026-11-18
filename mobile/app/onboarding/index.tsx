@@ -1,539 +1,310 @@
 /**
- * Mwizerwa AI — Welcome & 4-Step Editorial Onboarding Experience (Section 4).
- *
- * Implements:
- * 1. Editorial Welcome Screen ("Your space to feel, reflect, and grow.") with language selector,
- *    "Begin your journey" primary CTA, and "I already use Mwizerwa" secondary CTA.
- * 2. Four visually distinct onboarding slides:
- *    - Slide 1: "Your feelings deserve a space."
- *    - Slide 2: "Get to know how you feel."
- *    - Slide 3: "Your thoughts. Your privacy." (with Biometric lock toggle)
- *    - Slide 4: "You don't have to figure everything out alone." (with 114 & non-clinical clarity)
- * 3. Animated progress indicator, Back/Continue/Skip controls, and zero cloud account requirement.
+ * Calm glass onboarding — short, spacious, navy + beige.
  */
 
-import { useState, type JSX } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useMemo, useState, type JSX } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import type { SupportedLanguage } from '../../src/localization/types.ts';
 import {
-  Emergency114ConfirmationModal,
   NonClinicalBanner,
   PrimaryButton,
-  WarmSurfaceCard,
+  SelectableChip,
 } from '../../src/shared/components/DesignSystem.tsx';
-import {
-  EditorialIllustration,
-  type EditorialIllustrationVariant,
-} from '../../src/shared/components/EditorialIllustrations.tsx';
 import { AppIcon } from '../../src/shared/components/IconSystem.tsx';
 import { useAppStore } from '../../src/shared/hooks/useAppStore.ts';
-import { 
-  BORDER_RADIUS,
+import { useAppTheme } from '../../src/shared/theme/ThemeProvider.tsx';
+import {
   BRAND_PALETTE,
-  FONT_FAMILIES,
   SPACING,
-  TYPOGRAPHY_SCALE } from '../../src/shared/theme/tokens.ts';
+  TYPOGRAPHY_SCALE,
+} from '../../src/shared/theme/tokens.ts';
 
-interface EditorialOnboardingSlide {
-  readonly id: string;
-  readonly overline: Readonly<Record<SupportedLanguage, string>>;
-  readonly headline: Readonly<Record<SupportedLanguage, string>>;
-  readonly description: Readonly<Record<SupportedLanguage, string>>;
-  readonly illustration: EditorialIllustrationVariant;
-}
+type StepId = 'welcome' | 'privacy' | 'ready';
 
-const WELCOME_COPY: Readonly<
-  Record<
-    SupportedLanguage,
-    {
-      readonly headline: string;
-      readonly body: string;
-      readonly primaryCta: string;
-      readonly secondaryCta: string;
-    }
-  >
+const COPY: Record<
+  SupportedLanguage,
+  {
+    welcomeOverline: string;
+    welcomeTitle: string;
+    welcomeBody: string;
+    privacyTitle: string;
+    privacyBody: string;
+    readyTitle: string;
+    readyBody: string;
+    continueLabel: string;
+    finishLabel: string;
+    skipLabel: string;
+  }
 > = {
   rw: {
-    headline: 'Ahantu hawe ho kwiyumva, gutekereza, no gukura.',
-    body: 'Umwanya w’ibanga wo kugaragaza ibitekerezo byawe, gusobanukirwa amarangamutima yawe, no gutera intambwe nto z’umutuzo.',
-    primaryCta: 'Tangira urugendo rwawe',
-    secondaryCta: 'Nsanzwe nkoresha Mwizerwa',
+    welcomeOverline: 'Mwizerwa AI',
+    welcomeTitle: 'Umwanya wawe wo kwiyumva.',
+    welcomeBody: 'Andika, ganira, cyangwa ruhuka. Byose biguma kuri telefone yawe.',
+    privacyTitle: 'Ibanga n’umutekano.',
+    privacyBody: 'Ikayi irinzwe. Igikumwe cyangwa isura bifunga ahantu hawe.',
+    readyTitle: 'Witeguye gutangira.',
+    readyBody: 'Hitamo ururimi, hanyuma injira udakeneye konti.',
+    continueLabel: 'Komeza',
+    finishLabel: 'Injira',
+    skipLabel: 'Simbuka',
   },
   en: {
-    headline: 'Your space to feel, reflect, and grow.',
-    body: 'A private space to express your thoughts, understand your emotions, and take small steps toward your well-being.',
-    primaryCta: 'Begin your journey',
-    secondaryCta: 'I already use Mwizerwa',
+    welcomeOverline: 'Mwizerwa AI',
+    welcomeTitle: 'A quiet space to feel.',
+    welcomeBody: 'Write, talk, or rest. Everything stays on your phone.',
+    privacyTitle: 'Private by design.',
+    privacyBody: 'Your journal is encrypted. Fingerprint or Face ID keeps it locked.',
+    readyTitle: 'Ready when you are.',
+    readyBody: 'Choose your language, then enter without creating an account.',
+    continueLabel: 'Continue',
+    finishLabel: 'Enter',
+    skipLabel: 'Skip',
   },
   fr: {
-    headline: 'Votre espace pour ressentir, réfléchir et grandir.',
-    body: 'Un espace confidentiel pour exprimer vos pensées, comprendre vos émotions et avancer pas à pas vers votre bien-être.',
-    primaryCta: 'Commencer votre parcours',
-    secondaryCta: 'J’utilise déjà Mwizerwa',
+    welcomeOverline: 'Mwizerwa AI',
+    welcomeTitle: 'Un espace calme pour ressentir.',
+    welcomeBody: 'Écrivez, parlez ou reposez-vous. Tout reste sur votre téléphone.',
+    privacyTitle: 'Confidentialité d’abord.',
+    privacyBody: 'Votre journal est chiffré. Empreinte ou Face ID le protège.',
+    readyTitle: 'Prêt quand vous l’êtes.',
+    readyBody: 'Choisissez votre langue, puis entrez sans créer de compte.',
+    continueLabel: 'Continuer',
+    finishLabel: 'Entrer',
+    skipLabel: 'Passer',
   },
 };
 
-const ONBOARDING_SLIDES: readonly EditorialOnboardingSlide[] = [
-  {
-    id: 'express',
-    overline: {
-      rw: '01 • KWISANZURA',
-      en: '01 • EXPRESS YOURSELF',
-      fr: '01 • S’EXPRIMER LIBREMENT',
-    },
-    headline: {
-      rw: 'Amarangamutima yawe akwiye umwanya.',
-      en: 'Your feelings deserve a space.',
-      fr: 'Vos émotions méritent un espace.',
-    },
-    description: {
-      rw: 'Andika cyangwa uvuge mu mudendezo usesuye nta murandasi. Ibitekerezo byawe biguma ibyawe.',
-      en: 'Write or speak freely offline. Your thoughts stay yours—without mandatory mood tags or cloud accounts.',
-      fr: 'Écrivez ou parlez librement hors ligne. Vos pensées restent entièrement les vôtres.',
-    },
-    illustration: 'express-journal',
-  },
-  {
-    id: 'patterns',
-    overline: {
-      rw: '02 • GUSOBANUKIRWA',
-      en: '02 • EMOTIONAL PATTERNS',
-      fr: '02 • TENDANCES ÉMOTIONNELLES',
-    },
-    headline: {
-      rw: 'Menya uko wiyumva buri munsi.',
-      en: 'Get to know how you feel.',
-      fr: 'Apprenez à connaître ce que vous ressentez.',
-    },
-    description: {
-      rw: 'Reba imigendekere y’amarangamutima yawe mu mbonerahamwe zisobanutse kandi zitari iz’isuzuma rya muganga.',
-      en: 'Explore your mood patterns through simple, meaningful insights calculated entirely on your device.',
-      fr: 'Explorez vos tendances d’humeur grâce à des aperçus clairs et bienveillants calculés sur votre appareil.',
-    },
-    illustration: 'mood-patterns',
-  },
-  {
-    id: 'privacy',
-    overline: {
-      rw: '03 • IBANGA RYAWE',
-      en: '03 • PRIVACY FIRST',
-      fr: '03 • CONFIDENTIALITÉ ABSOLUE',
-    },
-    headline: {
-      rw: 'Ibitekerezo byawe. Ibanga ryawe.',
-      en: 'Your thoughts. Your privacy.',
-      fr: 'Vos pensées. Votre vie privée.',
-    },
-    description: {
-      rw: 'Ikayi yawe irinzwe na SQLCipher (AES-256) kuri telefone yawe. Ni wowe ugenga amakuru yawe yose.',
-      en: 'Your journal is encrypted locally with SQLCipher (AES-256). You remain in complete control of your information.',
-      fr: 'Votre journal est chiffré localement avec SQLCipher (AES-256). Vous gardez le contrôle total de vos données.',
-    },
-    illustration: 'privacy-vault',
-  },
-  {
-    id: 'support',
-    overline: {
-      rw: '04 • UBUFASHA NYABWO',
-      en: '04 • REAL HUMAN CONNECTION',
-      fr: '04 • SOUTIEN HUMAIN RÉEL',
-    },
-    headline: {
-      rw: 'Ntugomba kubyikorera wenyine.',
-      en: "You don't have to figure everything out alone.",
-      fr: 'Vous n’avez pas à tout affronter seul(e).',
-    },
-    description: {
-      rw: 'Bona imyitozo yo gutuza, imvugo 52 z’Ikinyarwanda, abajyanama bemewe mu Rwanda, na nimero itishyurwa 114.',
-      en: 'Discover offline calming exercises, 52 Kinyarwanda phrases, verified Rwandan professionals, and the 114 helpline.',
-      fr: 'Découvrez des exercices d’apaisement hors ligne, 52 expressions en Kinyarwanda, des professionnels vérifiés et le 114.',
-    },
-    illustration: 'human-support',
-  },
-];
-
 export default function OnboardingScreen(): JSX.Element {
   const router = useRouter();
+  const theme = useAppTheme();
   const { state, dict, store } = useAppStore();
-
-  const [stage, setStage] = useState<'welcome' | 'carousel'>('welcome');
-  const [slideIndex, setSlideIndex] = useState<number>(0);
-  const [emergencyModalOpen, setEmergencyModalOpen] = useState<boolean>(false);
-
   const lang = state.language;
-  const welcomeText = WELCOME_COPY[lang] ?? WELCOME_COPY.en;
-  const activeSlide = ONBOARDING_SLIDES[slideIndex] ?? ONBOARDING_SLIDES[0];
+  const copy = COPY[lang];
+  const [step, setStep] = useState<StepId>('welcome');
 
-  const handleFinishOnboarding = (): void => {
+  const stepIndex = step === 'welcome' ? 0 : step === 'privacy' ? 1 : 2;
+
+  const finish = (): void => {
     store.completeOnboarding();
     router.replace('/(main)');
   };
 
+  const heroIcon = useMemo(() => {
+    if (step === 'privacy') {
+      return 'lock' as const;
+    }
+    if (step === 'ready') {
+      return 'sparkles' as const;
+    }
+    return 'home' as const;
+  }, [step]);
+
+  const title =
+    step === 'welcome' ? copy.welcomeTitle : step === 'privacy' ? copy.privacyTitle : copy.readyTitle;
+  const body =
+    step === 'welcome' ? copy.welcomeBody : step === 'privacy' ? copy.privacyBody : copy.readyBody;
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      {/* Top Bar: Brand Mark, Language Switcher & 114 Emergency Pill */}
-      <View style={styles.topBar}>
-        <View style={styles.brandBadge}>
-          <View style={styles.brandDot} />
-          <Text style={styles.brandLabel}>MWIZERWA AI</Text>
+    <SafeAreaView style={[styles.safe, { backgroundColor: theme.canvas }]}>
+      <View style={styles.topRow}>
+        <Text style={[styles.brand, { color: theme.textPrimary }]}>{copy.welcomeOverline}</Text>
+        {step !== 'ready' ? (
+          <Pressable accessibilityRole="button" onPress={finish} hitSlop={8}>
+            <Text style={[styles.skip, { color: theme.textSecondary }]}>{copy.skipLabel}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <View style={styles.progressRow}>
+        {[0, 1, 2].map((i) => (
+          <View
+            key={String(i)}
+            style={[
+              styles.progressSeg,
+              {
+                backgroundColor:
+                  i <= stepIndex
+                    ? theme.mode === 'dark'
+                      ? BRAND_PALETTE.warmBeige
+                      : BRAND_PALETTE.deepNavy
+                    : theme.chipBg,
+              },
+            ]}
+          />
+        ))}
+      </View>
+
+      <View style={styles.stage}>
+        <View
+          style={[
+            styles.orb,
+            {
+              backgroundColor: theme.mode === 'dark' ? BRAND_PALETTE.sandMuted : BRAND_PALETTE.offWhite,
+              borderColor: theme.surfaceGlassBorder,
+            },
+          ]}
+        >
+          <AppIcon name={heroIcon} size={34} color={BRAND_PALETTE.deepNavy} />
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={dict.navigation.emergency114}
-          onPress={() => setEmergencyModalOpen(true)}
-          style={styles.emergencyChip}
-        >
-          <AppIcon name="phone" size={13} color={BRAND_PALETTE.deepNavy} />
-          <Text style={styles.emergencyChipText}>114</Text>
-        </Pressable>
-      </View>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
+        <Text style={[styles.body, { color: theme.textSecondary }]}>{body}</Text>
 
-      {/* Elegant Language Selection Bar (Section 4.4) */}
-      <View style={styles.languageSelectorRow}>
-        {(['rw', 'en', 'fr'] as const).map((code) => {
-          const isSelected = lang === code;
-          const label =
-            code === 'rw' ? 'Ikinyarwanda' : code === 'en' ? 'English' : 'Français';
-          return (
-            <Pressable
-              key={code}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => store.setLanguage(code)}
-              style={[
-                styles.langPill,
-                isSelected ? styles.langPillActive : styles.langPillInactive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.langPillText,
-                  isSelected ? styles.langPillTextActive : null,
-                ]}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {stage === 'welcome' ? (
-          <View style={styles.stageContainer}>
-            <EditorialIllustration variant="welcome-orbital" />
-
-            <View style={styles.editorialCopyBlock}>
-              <Text style={styles.overlineText}>RWANDA • OFFLINE WELLNESS COMPANION</Text>
-              <Text accessibilityRole="header" style={styles.displayHeadline}>
-                {welcomeText.headline}
-              </Text>
-              <Text style={styles.supportingBody}>{welcomeText.body}</Text>
+        {step === 'ready' ? (
+          <View style={styles.langBlock}>
+            <Text style={[styles.langLabel, { color: theme.textSecondary }]}>
+              {dict.onboarding.selectLanguagePrompt}
+            </Text>
+            <View style={styles.langRow}>
+              {(
+                [
+                  { code: 'rw' as const, label: 'Ikinyarwanda' },
+                  { code: 'en' as const, label: 'English' },
+                  { code: 'fr' as const, label: 'Français' },
+                ] as const
+              ).map((item) => (
+                <SelectableChip
+                  key={item.code}
+                  label={item.label}
+                  selected={state.language === item.code}
+                  onPress={() => store.setLanguage(item.code)}
+                />
+              ))}
             </View>
-
-            <View style={styles.ctaStack}>
+            <View style={styles.bioRow}>
               <PrimaryButton
-                label={welcomeText.primaryCta}
-                icon="chevron-right"
-                variant="navy"
-                onPress={() => {
-                  setSlideIndex(0);
-                  setStage('carousel');
-                }}
+                label={
+                  state.biometricEnabled ? dict.settings.enabled : dict.settings.disabled
+                }
+                icon="lock"
+                compact
+                variant={state.biometricEnabled ? 'navy' : 'warm'}
+                onPress={() => store.setBiometricEnabled(!state.biometricEnabled)}
               />
-              <PrimaryButton
-                label={welcomeText.secondaryCta}
-                variant="warm"
-                onPress={handleFinishOnboarding}
-              />
+              <Text style={[styles.bioHint, { color: theme.textSecondary }]}>
+                {dict.onboarding.setupBiometricsPrompt}
+              </Text>
             </View>
+            <NonClinicalBanner message={dict.onboarding.nonClinicalDisclaimerBody} />
           </View>
+        ) : null}
+      </View>
+
+      <View style={styles.footer}>
+        {step !== 'welcome' ? (
+          <PrimaryButton
+            label={dict.common.back}
+            compact
+            variant="warm"
+            onPress={() =>
+              setStep(step === 'ready' ? 'privacy' : 'welcome')
+            }
+          />
         ) : (
-          <View style={styles.stageContainer}>
-            {/* Progress Indicator Pills + Skip */}
-            <View style={styles.progressHeaderRow}>
-              <View style={styles.progressDotsRow}>
-                {ONBOARDING_SLIDES.map((s, idx) => (
-                  <Pressable
-                    key={s.id}
-                    accessibilityRole="button"
-                    onPress={() => setSlideIndex(idx)}
-                    style={[
-                      styles.progressDot,
-                      idx === slideIndex ? styles.progressDotActive : null,
-                    ]}
-                  />
-                ))}
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleFinishOnboarding}
-                style={styles.skipButton}
-              >
-                <Text style={styles.skipButtonText}>{dict.common.skipOptional}</Text>
-              </Pressable>
-            </View>
-
-            {/* Slide Artwork */}
-            <EditorialIllustration variant={activeSlide.illustration} />
-
-            {/* Slide Editorial Typography */}
-            <View style={styles.editorialCopyBlock}>
-              <Text style={styles.overlineText}>{activeSlide.overline[lang]}</Text>
-              <Text accessibilityRole="header" style={styles.slideHeadline}>
-                {activeSlide.headline[lang]}
-              </Text>
-              <Text style={styles.supportingBody}>{activeSlide.description[lang]}</Text>
-            </View>
-
-            {/* Contextual Controls on Slide 3 (Biometrics) & Slide 4 (Non-Clinical Disclaimer) */}
-            {slideIndex === 2 ? (
-              <WarmSurfaceCard>
-                <View style={styles.biometricRow}>
-                  <View style={styles.biometricTextCol}>
-                    <Text style={styles.biometricTitle}>
-                      {dict.onboarding.setupBiometricsPrompt}
-                    </Text>
-                    <Text style={styles.biometricCaption}>
-                      OS Fingerprint / Face Unlock
-                    </Text>
-                  </View>
-                  <PrimaryButton
-                    label={state.biometricEnabled ? dict.common.confirm : dict.common.skipOptional}
-                    icon="lock"
-                    compact
-                    variant={state.biometricEnabled ? 'sage' : 'outline'}
-                    onPress={() => store.setBiometricEnabled(!state.biometricEnabled)}
-                  />
-                </View>
-              </WarmSurfaceCard>
-            ) : null}
-
-            {slideIndex === 3 ? (
-              <NonClinicalBanner message={dict.onboarding.nonClinicalDisclaimerBody} />
-            ) : null}
-
-            {/* Navigation Footer */}
-            <View style={styles.carouselNavRow}>
-              <PrimaryButton
-                label={dict.common.back}
-                icon="chevron-left"
-                variant="warm"
-                onPress={() => {
-                  if (slideIndex === 0) {
-                    setStage('welcome');
-                  } else {
-                    setSlideIndex(slideIndex - 1);
-                  }
-                }}
-              />
-              <View style={styles.nextBtnFlex}>
-                {slideIndex < ONBOARDING_SLIDES.length - 1 ? (
-                  <PrimaryButton
-                    label={dict.common.continueAction}
-                    icon="chevron-right"
-                    variant="navy"
-                    onPress={() => setSlideIndex(slideIndex + 1)}
-                  />
-                ) : (
-                  <PrimaryButton
-                    label={dict.onboarding.enterWithoutAccountCta}
-                    icon="check"
-                    variant="navy"
-                    onPress={handleFinishOnboarding}
-                  />
-                )}
-              </View>
-            </View>
-          </View>
+          <View style={styles.footerSpacer} />
         )}
-      </ScrollView>
-
-      <Emergency114ConfirmationModal
-        visible={emergencyModalOpen}
-        title={dict.emergency.confirmCallTitle}
-        description={dict.emergency.confirmCallMessage}
-        confirmLabel={dict.emergency.callNowConfirmAction}
-        cancelLabel={dict.common.cancel}
-        onConfirmCall={() => {
-          void store.emergencyService.confirmAndOpenDialer(true, lang);
-          setEmergencyModalOpen(false);
-        }}
-        onCancel={() => setEmergencyModalOpen(false)}
-      />
+        <View style={styles.footerPrimary}>
+          <PrimaryButton
+            label={step === 'ready' ? copy.finishLabel : copy.continueLabel}
+            icon="chevron-right"
+            variant="navy"
+            onPress={() => {
+              if (step === 'welcome') {
+                setStep('privacy');
+                return;
+              }
+              if (step === 'privacy') {
+                setStep('ready');
+                return;
+              }
+              finish();
+            }}
+          />
+        </View>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  safe: {
     flex: 1,
-    backgroundColor: BRAND_PALETTE.deepNavy,
+    paddingHorizontal: SPACING.xl,
+    paddingBottom: SPACING.lg,
   },
-  topBar: {
+  topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
   },
-  brandBadge: {
+  brand: {
+    ...TYPOGRAPHY_SCALE.cardTitle,
+  },
+  skip: {
+    ...TYPOGRAPHY_SCALE.label,
+  },
+  progressRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xs,
+    gap: 8,
+    marginTop: SPACING.xl,
   },
-  brandDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: BRAND_PALETTE.sandMuted,
-  },
-  brandLabel: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.warmBeige,
-    letterSpacing: 1.2,
-  },
-  emergencyChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: BRAND_PALETTE.sandMuted,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 6,
-    borderRadius: BORDER_RADIUS.pill,
-  },
-  emergencyChipText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    fontFamily: FONT_FAMILIES.displayBold,
-    color: BRAND_PALETTE.deepNavy,
-  },
-  languageSelectorRow: {
-    flexDirection: 'row',
-    gap: SPACING.xs,
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.xs,
-  },
-  langPill: {
+  progressSeg: {
     flex: 1,
-    paddingVertical: 8,
-    borderRadius: BORDER_RADIUS.pill,
+    height: 4,
+    borderRadius: 2,
+  },
+  stage: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: SPACING.md,
+    paddingVertical: SPACING.xl,
+  },
+  orb: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    marginBottom: SPACING.sm,
   },
-  langPillActive: {
-    backgroundColor: BRAND_PALETTE.deepNavy,
+  title: {
+    ...TYPOGRAPHY_SCALE.pageHeading,
   },
-  langPillInactive: {
-    backgroundColor: BRAND_PALETTE.warmBeige,
-  },
-  langPillText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: BRAND_PALETTE.deepNavy,
-  },
-  langPillTextActive: {
-    color: BRAND_PALETTE.warmBeige,
-  },
-  scrollContent: {
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.lg,
-    flexGrow: 1,
-    justifyContent: 'space-between',
-  },
-  stageContainer: {
-    flex: 1,
-    justifyContent: 'space-between',
-    gap: SPACING.lg,
-  },
-  editorialCopyBlock: {
-    gap: SPACING.sm,
-  },
-  overlineText: {
-    ...TYPOGRAPHY_SCALE.smallLabel,
-    color: 'rgba(245, 240, 232, 0.55)',
-    letterSpacing: 1.1,
-  },
-  displayHeadline: {
-    ...TYPOGRAPHY_SCALE.display,
-    color: BRAND_PALETTE.warmBeige,
-  },
-  slideHeadline: {
-    ...TYPOGRAPHY_SCALE.largeHeading,
-    color: BRAND_PALETTE.warmBeige,
-  },
-  supportingBody: {
+  body: {
     ...TYPOGRAPHY_SCALE.bodyLarge,
-    color: 'rgba(245, 240, 232, 0.68)',
+    maxWidth: 340,
   },
-  ctaStack: {
-    gap: SPACING.sm,
-    paddingTop: SPACING.sm,
-  },
-  progressHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  progressDotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  progressDot: {
-    width: 10,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: BRAND_PALETTE.warmBeige,
-  },
-  progressDotActive: {
-    width: 32,
-    backgroundColor: BRAND_PALETTE.deepNavy,
-  },
-  skipButton: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  skipButtonText: {
-    ...TYPOGRAPHY_SCALE.label,
-    color: 'rgba(245, 240, 232, 0.55)',
-  },
-  biometricRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  langBlock: {
+    marginTop: SPACING.md,
     gap: SPACING.md,
   },
-  biometricTextCol: {
-    flex: 1,
-    gap: 2,
+  langLabel: {
+    ...TYPOGRAPHY_SCALE.smallLabel,
+    textTransform: 'uppercase',
   },
-  biometricTitle: {
-    ...TYPOGRAPHY_SCALE.label,
-    color: BRAND_PALETTE.deepNavy,
+  langRow: {
+    flexDirection: 'row',
+    gap: SPACING.xs,
   },
-  biometricCaption: {
-    ...TYPOGRAPHY_SCALE.caption,
-    color: BRAND_PALETTE.inkMuted,
+  bioRow: {
+    gap: SPACING.sm,
   },
-  carouselNavRow: {
+  bioHint: {
+    ...TYPOGRAPHY_SCALE.secondary,
+  },
+  footer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    paddingTop: SPACING.xs,
   },
-  nextBtnFlex: {
+  footerSpacer: {
+    width: 72,
+  },
+  footerPrimary: {
     flex: 1,
   },
 });

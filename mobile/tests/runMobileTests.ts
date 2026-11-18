@@ -442,7 +442,7 @@ async function runSuite(): Promise<void> {
     assert(BRAND_PALETTE.warmBeige === '#F5F0E8', 'Warm Beige #F5F0E8 verified');
     assert(BRAND_PALETTE.offWhite === '#FAF7F2', 'Soft white contrast verified');
     assert(FONT_FAMILIES.displaySemibold.startsWith('ClashDisplay'), 'Clash Display primary font');
-    assert(FONT_FAMILIES.body === 'System', 'System body font for reading');
+    assert(FONT_FAMILIES.body.startsWith('ClashDisplay'), 'Clash Display body font everywhere');
 
     const primaryTextContrast = getContrastRatio(
       BRAND_PALETTE.deepNavy,

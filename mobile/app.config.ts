@@ -10,7 +10,7 @@ export interface ExpoAppConfig {
   version: string;
   scheme: string;
   orientation: 'portrait';
-  userInterfaceStyle: 'light';
+  userInterfaceStyle: 'automatic';
   newArchEnabled: boolean;
   ios: {
     supportsTablet: boolean;
@@ -29,6 +29,7 @@ export interface ExpoAppConfig {
     defaultLanguage: 'rw';
     supportedLanguages: readonly ['rw', 'en', 'fr'];
     sqlCipherEnabled: true;
+    apiBaseUrl: string;
   };
 }
 
@@ -38,7 +39,7 @@ const config: ExpoAppConfig = {
   version: '1.0.0',
   scheme: 'mwizerwa',
   orientation: 'portrait',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'automatic',
   newArchEnabled: true,
   ios: {
     supportsTablet: false,
@@ -93,6 +94,7 @@ const config: ExpoAppConfig = {
     defaultLanguage: 'rw',
     supportedLanguages: ['rw', 'en', 'fr'] as const,
     sqlCipherEnabled: true,
+    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:8000',
   },
 };
 

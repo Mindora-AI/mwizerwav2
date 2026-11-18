@@ -1,13 +1,35 @@
 /**
- * Root layout — Clash Display + calm navy canvas.
+ * Root layout — Clash Display + themed navy/beige canvas.
  */
 
 import type { JSX } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ThemeProvider, useAppTheme } from '../src/shared/theme/ThemeProvider.tsx';
 import { BRAND_PALETTE, FONT_FAMILIES } from '../src/shared/theme/tokens.ts';
+
+function ThemedNavigation(): JSX.Element {
+  const theme = useAppTheme();
+  return (
+    <>
+      <StatusBar style={theme.statusBarStyle} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.canvas },
+        }}
+      >
+        <Stack.Screen name="index" />
+        <Stack.Screen name="onboarding/index" />
+        <Stack.Screen name="authentication/lock" />
+        <Stack.Screen name="(main)" />
+      </Stack>
+    </>
+  );
+}
 
 export default function RootLayout(): JSX.Element {
   const [fontsLoaded] = useFonts({
@@ -27,17 +49,9 @@ export default function RootLayout(): JSX.Element {
 
   return (
     <SafeAreaProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: BRAND_PALETTE.deepNavy },
-        }}
-      >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="onboarding/index" />
-        <Stack.Screen name="authentication/lock" />
-        <Stack.Screen name="(main)" />
-      </Stack>
+      <ThemeProvider>
+        <ThemedNavigation />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

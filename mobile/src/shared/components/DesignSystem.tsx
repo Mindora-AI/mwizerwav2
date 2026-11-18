@@ -1,6 +1,6 @@
 /**
  * Mwizerwa AI — Calm glass design system.
- * Navy canvas · frosted beige glass · Clash Display headings · system body.
+ * Navy + beige · glassmorphism · Clash Display for all text · light/dark aware.
  */
 
 import type { FC, ReactNode } from 'react';
@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SentimentLabel } from '../../services/ai/sentimentAnalyzer.ts';
+import { useAppTheme } from '../theme/ThemeProvider.tsx';
+import { moodEmoji } from '../theme/moodEmojis.ts';
 import {
   BORDER_RADIUS,
   BRAND_PALETTE,
@@ -61,6 +63,7 @@ export const ScreenContainer: FC<ScreenContainerProps> = ({
   footer,
   children,
 }) => {
+  const theme = useAppTheme();
   const actions =
     trailingActions ??
     (rightActionIcon && onPressRightAction
@@ -74,12 +77,17 @@ export const ScreenContainer: FC<ScreenContainerProps> = ({
       : []);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.canvas }]}>
       <View style={[styles.headerContainer, compact ? styles.headerContainerCompact : null]}>
         <View style={styles.topUtilityRow}>
-          <View style={styles.statusChip}>
-            <AppIcon name="shield-check" size={12} color={BRAND_PALETTE.warmBeige} />
-            <Text style={styles.statusChipText} numberOfLines={1}>
+          <View
+            style={[
+              styles.statusChip,
+              { backgroundColor: theme.chipBg, borderColor: theme.chipBorder },
+            ]}
+          >
+            <AppIcon name="shield-check" size={12} color={theme.chipText} />
+            <Text style={[styles.statusChipText, { color: theme.textSecondary }]} numberOfLines={1}>
               {offlineBadgeLabel ?? 'Offline'}
             </Text>
           </View>
@@ -91,9 +99,12 @@ export const ScreenContainer: FC<ScreenContainerProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel={action.accessibilityLabel}
                 onPress={action.onPress}
-                style={styles.iconCircleButton}
+                style={[
+                  styles.iconCircleButton,
+                  { backgroundColor: theme.chipBg, borderColor: theme.chipBorder },
+                ]}
               >
-                <AppIcon name={action.icon} size={16} color={BRAND_PALETTE.warmBeige} />
+                <AppIcon name={action.icon} size={16} color={theme.chipText} />
               </Pressable>
             ))}
 
@@ -101,29 +112,35 @@ export const ScreenContainer: FC<ScreenContainerProps> = ({
               accessibilityRole="button"
               accessibilityLabel={`${emergencyLabel} 114`}
               onPress={onPressEmergency114}
-              style={styles.emergencyPill}
+              style={[
+                styles.emergencyPill,
+                { backgroundColor: theme.chipBg, borderColor: theme.chipBorder },
+              ]}
             >
-              <AppIcon name="phone" size={12} color={BRAND_PALETTE.warmBeige} />
-              <Text style={styles.emergencyPillText}>114</Text>
+              <AppIcon name="phone" size={12} color={theme.chipText} />
+              <Text style={[styles.emergencyPillText, { color: theme.chipText }]}>114</Text>
             </Pressable>
           </View>
         </View>
 
         <View style={styles.titleBlock}>
           {overline ? (
-            <Text style={styles.overlineText} numberOfLines={1}>
+            <Text style={[styles.overlineText, { color: theme.textSecondary }]} numberOfLines={1}>
               {overline}
             </Text>
           ) : null}
           <Text
             accessibilityRole="header"
-            style={compact ? styles.pageTitleCompact : styles.pageTitle}
+            style={[
+              compact ? styles.pageTitleCompact : styles.pageTitle,
+              { color: theme.textPrimary },
+            ]}
             numberOfLines={2}
           >
             {title}
           </Text>
           {subtitle ? (
-            <Text style={styles.pageSubtitle} numberOfLines={2}>
+            <Text style={[styles.pageSubtitle, { color: theme.textSecondary }]} numberOfLines={2}>
               {subtitle}
             </Text>
           ) : null}
@@ -240,12 +257,6 @@ export const SearchInputField: FC<{
   </View>
 );
 
-const MOOD_EMOJI: Record<Exclude<SentimentLabel, null>, string> = {
-  positive: '🙂',
-  neutral: '😐',
-  negative: '😔',
-};
-
 export const MoodBadge: FC<{
   readonly mood: SentimentLabel | null;
   readonly label: string;
@@ -254,12 +265,52 @@ export const MoodBadge: FC<{
   const tone = mood ?? 'neutral';
   return (
     <View style={styles.moodBadge}>
-      <Text style={styles.moodEmoji}>{MOOD_EMOJI[tone]}</Text>
+      <Text style={styles.moodEmoji}>{moodEmoji(tone)}</Text>
       <Text style={styles.moodBadgeText} numberOfLines={1}>
         {label}
         {isMock ? '' : ''}
       </Text>
     </View>
+  );
+};
+
+/** Clear selected / unselected control for language, theme, filters, tabs. */
+export const SelectableChip: FC<{
+  readonly label: string;
+  readonly selected: boolean;
+  readonly onPress: () => void;
+  readonly showCheck?: boolean;
+}> = ({ label, selected, onPress, showCheck = true }) => {
+  const theme = useAppTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.selectableChip,
+        {
+          backgroundColor: selected ? theme.selectedBg : theme.unselectedBg,
+          borderColor: selected ? theme.selectedBorder : theme.unselectedBorder,
+        },
+      ]}
+    >
+      {selected && showCheck ? (
+        <AppIcon name="check" size={13} color={theme.selectedText} />
+      ) : null}
+      <Text
+        style={[
+          styles.selectableChipText,
+          {
+            color: selected ? theme.selectedText : theme.unselectedText,
+            fontFamily: selected ? FONT_FAMILIES.displaySemibold : FONT_FAMILIES.displayMedium,
+          },
+        ]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 };
 
@@ -284,27 +335,45 @@ export const EditorialEmptyState: FC<{
   </View>
 );
 
-export const NonClinicalBanner: FC<{ readonly message: string }> = ({ message }) => (
-  <View accessibilityRole="summary" style={styles.disclaimerBox}>
-    <AppIcon name="shield-check" size={14} color={BRAND_PALETTE.warmBeige} />
-    <Text style={styles.disclaimerText}>{message}</Text>
-  </View>
-);
+export const NonClinicalBanner: FC<{ readonly message: string }> = ({ message }) => {
+  const theme = useAppTheme();
+  return (
+    <View
+      accessibilityRole="summary"
+      style={[
+        styles.disclaimerBox,
+        { backgroundColor: theme.chipBg, borderColor: theme.chipBorder },
+      ]}
+    >
+      <AppIcon name="shield-check" size={14} color={theme.chipText} />
+      <Text style={[styles.disclaimerText, { color: theme.textSecondary }]}>{message}</Text>
+    </View>
+  );
+};
 
 export const ErrorRecoveryBanner: FC<{
   readonly message: string;
   readonly retryLabel?: string;
   readonly onRetry?: () => void;
-}> = ({ message, retryLabel, onRetry }) => (
-  <View accessibilityRole="alert" style={styles.errorBanner}>
-    <Text style={styles.errorBannerText}>{message}</Text>
-    {retryLabel && onRetry ? (
-      <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retryChip}>
-        <Text style={styles.retryChipText}>{retryLabel}</Text>
-      </Pressable>
-    ) : null}
-  </View>
-);
+}> = ({ message, retryLabel, onRetry }) => {
+  const theme = useAppTheme();
+  return (
+    <View
+      accessibilityRole="alert"
+      style={[
+        styles.errorBanner,
+        { backgroundColor: theme.chipBg, borderColor: theme.chipBorder },
+      ]}
+    >
+      <Text style={[styles.errorBannerText, { color: theme.textPrimary }]}>{message}</Text>
+      {retryLabel && onRetry ? (
+        <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retryChip}>
+          <Text style={styles.retryChipText}>{retryLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+};
 
 export const Emergency114ConfirmationModal: FC<{
   readonly visible: boolean;
@@ -554,11 +623,27 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND_PALETTE.sandMuted,
   },
   moodEmoji: {
-    fontSize: 13,
+    fontSize: 15,
   },
   moodBadgeText: {
     ...TYPOGRAPHY_SCALE.smallLabel,
     color: BRAND_PALETTE.deepNavy,
+    flexShrink: 1,
+  },
+  selectableChip: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: BORDER_RADIUS.md,
+    borderWidth: 1.5,
+  },
+  selectableChipText: {
+    ...TYPOGRAPHY_SCALE.label,
     flexShrink: 1,
   },
   emptyStateBox: {

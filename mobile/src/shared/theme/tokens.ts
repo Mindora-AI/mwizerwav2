@@ -6,7 +6,7 @@
  * - Warm Sand  #F5F0E8
  * Soft shade variations + frosted glass. No bright accents.
  *
- * Typography: Clash Display for headings; system sans for body reading.
+ * Typography: Clash Display for all text (headings, body, labels, buttons).
  */
 
 export const BRAND_PALETTE = {
@@ -105,8 +105,9 @@ export const FONT_FAMILIES = {
   displaySemibold: 'ClashDisplay-Semibold',
   displayMedium: 'ClashDisplay-Medium',
   displayRegular: 'ClashDisplay-Regular',
-  body: 'System',
-  bodyFallback: 'System',
+  /** Sole body font — Clash Display Regular (no system fallbacks). */
+  body: 'ClashDisplay-Regular',
+  bodyFallback: 'ClashDisplay-Regular',
 } as const;
 
 export const TYPOGRAPHY_SCALE = {

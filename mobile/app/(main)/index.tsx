@@ -23,8 +23,9 @@ import {
   ScreenContainer,
   WarmSurfaceCard,
 } from '../../src/shared/components/DesignSystem.tsx';
-import { AppIcon, type MwizerwaIconName } from '../../src/shared/components/IconSystem.tsx';
+import { AppIcon } from '../../src/shared/components/IconSystem.tsx';
 import { useAppStore } from '../../src/shared/hooks/useAppStore.ts';
+import { moodEmoji } from '../../src/shared/theme/moodEmojis.ts';
 import {
   BORDER_RADIUS,
   BRAND_PALETTE,
@@ -96,23 +97,10 @@ export default function HomeDashboardScreen(): JSX.Element {
   const moodOptions: ReadonlyArray<{
     readonly value: SentimentLabel;
     readonly label: string;
-    readonly icon: MwizerwaIconName;
   }> = [
-    {
-      value: 'positive',
-      label: dict.journaling.moodPositive,
-      icon: 'mood-calm',
-    },
-    {
-      value: 'neutral',
-      label: dict.journaling.moodNeutral,
-      icon: 'mood-steady',
-    },
-    {
-      value: 'negative',
-      label: dict.journaling.moodNegative,
-      icon: 'mood-heavy',
-    },
+    { value: 'positive', label: dict.journaling.moodPositive },
+    { value: 'neutral', label: dict.journaling.moodNeutral },
+    { value: 'negative', label: dict.journaling.moodNegative },
   ];
 
   return (
@@ -153,13 +141,12 @@ export default function HomeDashboardScreen(): JSX.Element {
                 onPress={() => {
                   store.setTodayQuickMood(isSelected ? null : opt.value);
                 }}
-                style={[styles.moodOptionTile, isSelected ? styles.moodOptionTileActive : null]}
+                style={[
+                  styles.moodOptionTile,
+                  isSelected ? styles.moodOptionTileActive : null,
+                ]}
               >
-                <AppIcon
-                  name={opt.icon}
-                  size={22}
-                  color={isSelected ? BRAND_PALETTE.warmBeige : BRAND_PALETTE.deepNavy}
-                />
+                <Text style={styles.moodEmoji}>{moodEmoji(opt.value)}</Text>
                 <Text
                   style={[
                     styles.moodOptionLabel,
@@ -272,15 +259,15 @@ export default function HomeDashboardScreen(): JSX.Element {
             </View>
             <View style={styles.overviewStatBox}>
               <Text style={styles.overviewStatNumber}>{analytics.distribution.positiveCount}</Text>
-              <AppIcon name="mood-calm" size={14} color={BRAND_PALETTE.deepNavy} />
+              <Text style={styles.moodMini}>{moodEmoji('positive')}</Text>
             </View>
             <View style={styles.overviewStatBox}>
               <Text style={styles.overviewStatNumber}>{analytics.distribution.neutralCount}</Text>
-              <AppIcon name="mood-steady" size={14} color={BRAND_PALETTE.deepNavy} />
+              <Text style={styles.moodMini}>{moodEmoji('neutral')}</Text>
             </View>
             <View style={styles.overviewStatBox}>
               <Text style={styles.overviewStatNumber}>{analytics.distribution.negativeCount}</Text>
-              <AppIcon name="mood-heavy" size={14} color={BRAND_PALETTE.deepNavy} />
+              <Text style={styles.moodMini}>{moodEmoji('negative')}</Text>
             </View>
           </View>
         )}
@@ -388,6 +375,10 @@ const styles = StyleSheet.create({
   moodOptionTileActive: {
     backgroundColor: BRAND_PALETTE.deepNavy,
     borderColor: BRAND_PALETTE.deepNavy,
+    borderWidth: 2,
+  },
+  moodEmoji: {
+    fontSize: 26,
   },
   moodOptionLabel: {
     ...TYPOGRAPHY_SCALE.smallLabel,
@@ -396,6 +387,9 @@ const styles = StyleSheet.create({
   },
   moodOptionLabelActive: {
     color: BRAND_PALETTE.warmBeige,
+  },
+  moodMini: {
+    fontSize: 14,
   },
   heroTitle: {
     ...TYPOGRAPHY_SCALE.sectionHeading,

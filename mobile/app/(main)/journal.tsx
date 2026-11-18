@@ -38,11 +38,13 @@ import {
 } from '../../src/shared/components/DesignSystem.tsx';
 import { AppIcon } from '../../src/shared/components/IconSystem.tsx';
 import { useAppStore } from '../../src/shared/hooks/useAppStore.ts';
-import { 
+import { moodEmoji } from '../../src/shared/theme/moodEmojis.ts';
+import {
   BORDER_RADIUS,
   BRAND_PALETTE,
   SPACING,
-  TYPOGRAPHY_SCALE } from '../../src/shared/theme/tokens.ts';
+  TYPOGRAPHY_SCALE,
+} from '../../src/shared/theme/tokens.ts';
 
 type JournalWorkspaceTab = 'write' | 'voice' | 'timeline';
 
@@ -481,33 +483,40 @@ export default function JournalScreen(): JSX.Element {
           <WarmSurfaceCard>
             <Text style={styles.optionalLabel}>{dict.journaling.optionalMoodLabel}</Text>
             <View style={styles.moodPillsRow}>
-              <PrimaryButton
-                label={dict.journaling.moodPositive}
-                icon="mood-calm"
-                compact
-                variant={optionalMood === 'positive' ? 'sage' : 'outline'}
-                onPress={() =>
-                  setOptionalMood(optionalMood === 'positive' ? null : 'positive')
-                }
-              />
-              <PrimaryButton
-                label={dict.journaling.moodNeutral}
-                icon="mood-steady"
-                compact
-                variant={optionalMood === 'neutral' ? 'navy' : 'outline'}
-                onPress={() =>
-                  setOptionalMood(optionalMood === 'neutral' ? null : 'neutral')
-                }
-              />
-              <PrimaryButton
-                label={dict.journaling.moodNegative}
-                icon="mood-heavy"
-                compact
-                variant={optionalMood === 'negative' ? 'orange' : 'outline'}
-                onPress={() =>
-                  setOptionalMood(optionalMood === 'negative' ? null : 'negative')
-                }
-              />
+              {(
+                [
+                  { value: 'positive' as const, label: dict.journaling.moodPositive },
+                  { value: 'neutral' as const, label: dict.journaling.moodNeutral },
+                  { value: 'negative' as const, label: dict.journaling.moodNegative },
+                ] as const
+              ).map((opt) => {
+                const selected = optionalMood === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() =>
+                      setOptionalMood(selected ? null : opt.value)
+                    }
+                    style={[
+                      styles.moodSelectChip,
+                      selected ? styles.moodSelectChipActive : null,
+                    ]}
+                  >
+                    <Text style={styles.moodSelectEmoji}>{moodEmoji(opt.value)}</Text>
+                    <Text
+                      style={[
+                        styles.moodSelectLabel,
+                        selected ? styles.moodSelectLabelActive : null,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </WarmSurfaceCard>
 
@@ -906,6 +915,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: SPACING.xs,
+  },
+  moodSelectChip: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: BORDER_RADIUS.pill,
+    borderWidth: 1.5,
+    borderColor: 'rgba(10, 37, 64, 0.12)',
+    backgroundColor: BRAND_PALETTE.sandMuted,
+  },
+  moodSelectChipActive: {
+    backgroundColor: BRAND_PALETTE.deepNavy,
+    borderColor: BRAND_PALETTE.deepNavy,
+  },
+  moodSelectEmoji: {
+    fontSize: 16,
+  },
+  moodSelectLabel: {
+    ...TYPOGRAPHY_SCALE.smallLabel,
+    color: BRAND_PALETTE.deepNavy,
+    flexShrink: 1,
+  },
+  moodSelectLabelActive: {
+    color: BRAND_PALETTE.warmBeige,
   },
   editorBottomActions: {
     flexDirection: 'row',

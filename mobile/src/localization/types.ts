@@ -174,6 +174,15 @@ export interface TranslationDictionary {
     optedIn: string;
     localOnly: string;
     securityTitle: string;
+    appearanceTitle: string;
+    themeLight: string;
+    themeDark: string;
+    changePhoto: string;
+    removePhoto: string;
+    syncNow: string;
+    syncOk: string;
+    syncError: string;
+    syncing: string;
   };
   conversation: {
     screenTitle: string;

@@ -1,16 +1,16 @@
 /**
- * Typed companion API client for conversation, journal acknowledgements,
- * mood trends, exercise recommendations, and community posts.
+ * Typed companion API client for FastAPI backend.
  *
- * Offline-first: every method times out quickly and throws so callers can
- * fall back to on-device placeholders. Private journal text is never required
- * by these endpoints and must not be uploaded automatically.
+ * Offline-first: methods time out quickly; callers fall back to on-device logic.
+ * Journal plaintext is never required for sync endpoints.
+ * Structured for future AI adapters without refactoring call sites.
  */
 
 import type { WellnessExerciseId } from '../../features/conversation/conversationTypes.ts';
 import type { CommunityPost } from '../../features/community/communityFeedService.ts';
 import type { SupportedLanguage } from '../../localization/types.ts';
 import type { SentimentLabel } from '../ai/sentimentAnalyzer.ts';
+import type { AppThemeMode } from '../../shared/theme/appTheme.ts';
 import type { IHttpTransport } from './publicContentSyncService.ts';
 
 export interface ConversationApiReply {
@@ -26,21 +26,55 @@ export interface JournalAckResponse {
   readonly accepted: boolean;
   readonly storage: 'client_local_primary';
   readonly persist_locally: true;
+  readonly client_entry_id?: string;
+  readonly sentiment_placeholder?: {
+    readonly label: SentimentLabel;
+    readonly status: string;
+    readonly model_version: string;
+  };
 }
 
 export interface MoodTrendApiResponse {
-  readonly source: 'client_local_primary';
+  readonly source: string;
   readonly notice: string;
+  readonly period?: string;
   readonly points: readonly {
     readonly date: string;
     readonly sentiment: SentimentLabel;
     readonly count: number;
   }[];
+  readonly totals?: Record<string, number>;
 }
 
 export interface ExerciseRecommendationApiResponse {
   readonly recommended_exercise: WellnessExerciseId | null;
   readonly catalog: readonly WellnessExerciseId[];
+}
+
+export interface DeviceProfile {
+  readonly device_vault_id: string;
+  readonly language: SupportedLanguage;
+  readonly theme_mode: AppThemeMode;
+  readonly display_name: string | null;
+  readonly avatar_data_uri: string | null;
+  readonly biometric_enabled: boolean;
+  readonly created_at: string;
+  readonly updated_at: string;
+  readonly last_seen_at: string;
+}
+
+export interface SessionAuthResponse {
+  readonly authenticated: boolean;
+  readonly auth_method: string;
+  readonly profile: DeviceProfile;
+  readonly ai_ready: boolean;
+  readonly notice: string;
+}
+
+export interface AppConfigurationResponse {
+  readonly [key: string]: unknown;
+  readonly supported_languages?: readonly string[];
+  readonly content_version?: number;
 }
 
 export class FetchHttpTransport implements IHttpTransport {
@@ -80,9 +114,10 @@ export class FetchHttpTransport implements IHttpTransport {
 }
 
 export class CompanionApiClient {
-  private readonly baseUrl: string;
-  private readonly transport: IHttpTransport | null;
+  private baseUrl: string;
+  private transport: IHttpTransport | null;
   private readonly timeoutMs: number;
+  private vaultToken: string | null = null;
 
   constructor(params: {
     readonly baseUrl: string;
@@ -91,7 +126,84 @@ export class CompanionApiClient {
   }) {
     this.baseUrl = params.baseUrl.replace(/\/+$/, '');
     this.transport = params.transport ?? null;
-    this.timeoutMs = params.timeoutMs ?? 2500;
+    this.timeoutMs = params.timeoutMs ?? 3500;
+  }
+
+  public setBaseUrl(url: string): void {
+    this.baseUrl = url.replace(/\/+$/, '');
+  }
+
+  public setTransport(transport: IHttpTransport | null): void {
+    this.transport = transport;
+  }
+
+  public setVaultToken(token: string | null): void {
+    this.vaultToken = token;
+  }
+
+  public getVaultToken(): string | null {
+    return this.vaultToken;
+  }
+
+  public async healthCheck(): Promise<boolean> {
+    try {
+      if (!this.transport) {
+        return false;
+      }
+      const response = await this.transport.request({
+        method: 'GET',
+        url: `${this.baseUrl}/api/v1/health/live`,
+        headers: { Accept: 'application/json' },
+        timeoutMs: this.timeoutMs,
+      });
+      return response.status >= 200 && response.status < 300;
+    } catch {
+      return false;
+    }
+  }
+
+  public async fetchConfiguration(): Promise<AppConfigurationResponse> {
+    const payload = await this.getJson('/api/v1/configuration');
+    return payload.data as AppConfigurationResponse;
+  }
+
+  public async registerSession(input: {
+    readonly language: SupportedLanguage;
+    readonly themeMode: AppThemeMode;
+    readonly biometricEnabled: boolean;
+    readonly displayName?: string | null;
+  }): Promise<SessionAuthResponse> {
+    const payload = await this.postJson('/api/v1/profile/session', {
+      language: input.language,
+      theme_mode: input.themeMode,
+      biometric_enabled: input.biometricEnabled,
+      display_name: input.displayName ?? null,
+    });
+    return payload.data as SessionAuthResponse;
+  }
+
+  public async fetchProfile(): Promise<DeviceProfile | null> {
+    const payload = await this.getJson('/api/v1/profile');
+    const data = payload.data as { profile?: DeviceProfile | null; exists?: boolean };
+    return data.profile ?? null;
+  }
+
+  public async updateProfile(input: {
+    readonly language?: SupportedLanguage;
+    readonly themeMode?: AppThemeMode;
+    readonly displayName?: string | null;
+    readonly avatarDataUri?: string | null;
+    readonly biometricEnabled?: boolean;
+  }): Promise<DeviceProfile> {
+    const payload = await this.postJson('/api/v1/profile', {
+      language: input.language,
+      theme_mode: input.themeMode,
+      display_name: input.displayName,
+      avatar_data_uri: input.avatarDataUri,
+      biometric_enabled: input.biometricEnabled,
+    });
+    const data = payload.data as { profile: DeviceProfile };
+    return data.profile;
   }
 
   public async sendConversationMessage(input: {
@@ -111,18 +223,35 @@ export class CompanionApiClient {
     readonly clientEntryId: string;
     readonly language: SupportedLanguage;
     readonly entryType: 'text' | 'voice';
+    readonly content?: string;
   }): Promise<JournalAckResponse> {
     const payload = await this.postJson('/api/v1/journal/entries', {
       client_entry_id: input.clientEntryId,
       language: input.language,
       entry_type: input.entryType,
       persist_locally: true,
+      content: input.content,
     });
     return payload.data as JournalAckResponse;
   }
 
   public async fetchMoodTrends(period: 'daily' | 'weekly' | 'monthly'): Promise<MoodTrendApiResponse> {
     const payload = await this.getJson(`/api/v1/mood/trends?period=${period}`);
+    return payload.data as MoodTrendApiResponse;
+  }
+
+  public async submitMoodAggregates(input: {
+    readonly period: 'daily' | 'weekly' | 'monthly';
+    readonly points: readonly {
+      readonly date: string;
+      readonly sentiment: SentimentLabel;
+      readonly count: number;
+    }[];
+  }): Promise<MoodTrendApiResponse> {
+    const payload = await this.postJson('/api/v1/mood/trends', {
+      period: input.period,
+      points: input.points,
+    });
     return payload.data as MoodTrendApiResponse;
   }
 
@@ -159,13 +288,17 @@ export class CompanionApiClient {
     if (!this.transport) {
       throw new Error('COMPANION_API_OFFLINE');
     }
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    };
+    if (this.vaultToken) {
+      headers['X-Vault-Token'] = this.vaultToken;
+    }
     const response = await this.transport.request({
       method,
       url: `${this.baseUrl}${path}`,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
       timeoutMs: this.timeoutMs,
     });
@@ -174,4 +307,16 @@ export class CompanionApiClient {
     }
     return JSON.parse(response.bodyText) as { data: unknown };
   }
+}
+
+/** Default local FastAPI base for Expo Go / emulator. Override with EXPO_PUBLIC_API_BASE_URL. */
+export function resolveApiBaseUrl(): string {
+  const fromEnv =
+    typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_BASE_URL
+      ? process.env.EXPO_PUBLIC_API_BASE_URL
+      : null;
+  return (fromEnv && fromEnv.trim().length > 0 ? fromEnv : 'http://127.0.0.1:8000').replace(
+    /\/+$/,
+    '',
+  );
 }

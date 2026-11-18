@@ -25,6 +25,7 @@ from app.modules.health.router import router as health_router
 from app.modules.journal.router import router as journal_router
 from app.modules.mood.router import router as mood_router
 from app.modules.phrase_library.router import router as phrase_router
+from app.modules.profile.router import router as profile_router
 from app.modules.resources.router import router as resources_router
 from app.modules.synchronization.router import router as sync_router
 from app.modules.therapists.router import router as therapists_router
@@ -170,6 +171,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(mood_router, prefix=api_prefix)
     application.include_router(exercises_router, prefix=api_prefix)
     application.include_router(community_router, prefix=api_prefix)
+    application.include_router(profile_router, prefix=api_prefix)
 
     return application
 

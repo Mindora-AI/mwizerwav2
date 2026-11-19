@@ -2,6 +2,9 @@
  * Expo configuration for Mwizerwa AI.
  * Enforces SQLCipher encryption, disables Android unencrypted cloud auto-backup,
  * configures biometric and microphone permissions, and bundles Clash Display TTF fonts locally.
+ *
+ * Network hosts come from EXPO_PUBLIC_* env (see mobile/.env.example).
+ * Rebuild the APK after changing .env so values are baked into the binary.
  */
 
 export interface ExpoAppConfig {
@@ -19,7 +22,10 @@ export interface ExpoAppConfig {
   };
   android: {
     package: string;
+    versionCode: number;
     allowBackup: boolean;
+    /** Required for http:// LAN / some ngrok setups during development. Prefer HTTPS on VPS. */
+    usesCleartextTraffic: boolean;
     permissions: string[];
     softwareKeyboardLayoutMode?: 'resize' | 'pan';
   };
@@ -29,9 +35,18 @@ export interface ExpoAppConfig {
     defaultLanguage: 'rw';
     supportedLanguages: readonly ['rw', 'en', 'fr'];
     sqlCipherEnabled: true;
+    apiMode: string;
     apiBaseUrl: string;
+    aiBaseUrl: string;
+    eas?: { projectId?: string };
   };
 }
+
+const apiBaseUrl =
+  process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || 'http://127.0.0.1:8000';
+const aiBaseUrl =
+  process.env.EXPO_PUBLIC_AI_BASE_URL?.trim() || apiBaseUrl;
+const apiMode = process.env.EXPO_PUBLIC_API_MODE?.trim() || 'local';
 
 const config: ExpoAppConfig = {
   name: 'Mwizerwa AI',
@@ -54,9 +69,14 @@ const config: ExpoAppConfig = {
   },
   android: {
     package: 'rw.mwizerwa.companion',
+    versionCode: 1,
     allowBackup: false,
+    // Allow http during LAN/Colab bring-up. Switch to HTTPS-only for Play Store.
+    usesCleartextTraffic: true,
     softwareKeyboardLayoutMode: 'resize',
     permissions: [
+      'android.permission.INTERNET',
+      'android.permission.ACCESS_NETWORK_STATE',
       'android.permission.RECORD_AUDIO',
       'android.permission.USE_BIOMETRIC',
       'android.permission.USE_FINGERPRINT',
@@ -94,7 +114,9 @@ const config: ExpoAppConfig = {
     defaultLanguage: 'rw',
     supportedLanguages: ['rw', 'en', 'fr'] as const,
     sqlCipherEnabled: true,
-    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:8000',
+    apiMode,
+    apiBaseUrl,
+    aiBaseUrl,
   },
 };
 

@@ -9,7 +9,11 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types tests/runMobileTests.ts"
+    "test": "node --experimental-strip-types tests/runMobileTests.ts",
+    "prebuild:android": "expo prebuild --platform android --clean",
+    "apk:debug": "expo run:android --variant debug",
+    "apk:release": "expo run:android --variant release",
+    "eas:apk": "eas build -p android --profile production-apk"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",

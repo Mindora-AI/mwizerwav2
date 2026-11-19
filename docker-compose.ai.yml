@@ -1,0 +1,23 @@
+# Overlay: enable AfriqueQwen inside the API container.
+#   docker compose -f docker-compose.yml -f docker-compose.ai.yml up --build -d
+#
+# Requires host path AI_ENGINE_HOST_PATH (default ../ai_engine) with:
+#   models/afriqueqwen/AfriqueQwen3.5-4B-Instruct-v1.i1-Q4_K_M.gguf
+
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        ENABLE_AI: "1"
+    environment:
+      AI_ENGINE_ENABLED: "true"
+      AI_ENGINE_ROOT: /ai_engine
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
+    volumes:
+      - type: bind
+        source: ${AI_ENGINE_HOST_PATH:-../ai_engine}
+        target: /ai_engine
+        read_only: true
+    mem_limit: 8g

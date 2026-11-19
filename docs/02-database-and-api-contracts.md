@@ -1,3 +1,4 @@
+
 # Mwizerwa AI — Database Schemas & REST API Contracts
 
 ## 1. Mobile Local Database Schema (SQLCipher Encrypted SQLite)
@@ -5,6 +6,7 @@
 All local tables use explicit constraints, indexes for fast offline filtering/pagination, and strict migration tracking (`schema_migrations`).
 
 ### 1.1 `schema_migrations`
+
 ```sql
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY NOT NULL,
@@ -14,7 +16,9 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 ```
 
 ### 1.2 `journal_entries`
+
 Stores both text and voice journal entries. Mood/sentiment is never required before saving.
+
 ```sql
 CREATE TABLE IF NOT EXISTS journal_entries (
     id TEXT PRIMARY KEY NOT NULL,                      -- UUID v4
@@ -50,7 +54,9 @@ CREATE INDEX IF NOT EXISTS idx_journal_entries_draft ON journal_entries(is_draft
 ```
 
 ### 1.3 `audio_recordings`
+
 Managed independently so a user can delete the encrypted audio file while retaining their transcribed journal entry.
+
 ```sql
 CREATE TABLE IF NOT EXISTS audio_recordings (
     id TEXT PRIMARY KEY NOT NULL,                      -- UUID v4
@@ -72,6 +78,7 @@ CREATE TABLE IF NOT EXISTS audio_recordings (
 ```
 
 ### 1.4 `cached_phrases`, `cached_therapists`, `cached_resources`, `sync_outbox`
+
 ```sql
 CREATE TABLE IF NOT EXISTS cached_phrases (
     id TEXT PRIMARY KEY NOT NULL,
@@ -138,6 +145,7 @@ CREATE TABLE IF NOT EXISTS sync_outbox (
 All endpoints return a consistent envelope, enforce strict Pydantic v2 validation, support `ETag` / `If-None-Match` for public collections, and return structured errors.
 
 ### Standard Response Envelope
+
 ```json
 {
   "data": [...],
@@ -152,6 +160,7 @@ All endpoints return a consistent envelope, enforce strict Pydantic v2 validatio
 ```
 
 ### Standard Error Envelope
+
 ```json
 {
   "error": {
@@ -164,15 +173,15 @@ All endpoints return a consistent envelope, enforce strict Pydantic v2 validatio
 
 ### Endpoints Summary
 
-| Method & Path | Purpose | Query Params / Headers | Status Codes |
-| :--- | :--- | :--- | :--- |
-| `GET /api/v1/health/live` | Liveness probe | None | `200 OK` |
-| `GET /api/v1/health/ready` | Readiness probe (verifies DB + Redis if configured) | None | `200 OK`, `503 Service Unavailable` |
-| `GET /api/v1/resources` | Paginated public mental health resources | `category`, `limit`, `offset`, `If-None-Match` | `200 OK`, `304 Not Modified`, `422` |
-| `GET /api/v1/resources/{id}` | Single mental health resource by UUID or slug | `If-None-Match` | `200 OK`, `304`, `404 Not Found` |
-| `GET /api/v1/therapists` | Verified Rwanda mental health professionals | `district`, `language`, `verified_only`, `limit`, `offset`, `If-None-Match` | `200 OK`, `304 Not Modified`, `422` |
-| `GET /api/v1/therapists/{id}` | Single verified therapist details | `If-None-Match` | `200 OK`, `304`, `404 Not Found` |
-| `GET /api/v1/phrases` | Curated Kinyarwanda emotional phrase library (>=50 items) | `category`, `search`, `limit`, `offset`, `If-None-Match` | `200 OK`, `304 Not Modified`, `422` |
-| `GET /api/v1/configuration` | Public app configuration (emergency hotline `114`, min versions, feature flags) | `If-None-Match` | `200 OK`, `304 Not Modified` |
-| `POST /api/v1/synchronization/push` | Explicit opt-in E2EE journal backup push (idempotent + version-checked) | Header: `X-Vault-Token`, `Idempotency-Key` | `200 OK`, `401`, `409 Conflict`, `422` |
-| `GET /api/v1/synchronization/pull` | Explicit opt-in E2EE journal backup pull since version | Header: `X-Vault-Token`, `since_version` | `200 OK`, `401 Unauthorized` |
+| Method & Path                         | Purpose                                                                           | Query Params / Headers                                                                  | Status Codes                                   |
+| :------------------------------------ | :-------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------- | :--------------------------------------------- |
+| `GET /api/v1/health/live`           | Liveness probe                                                                    | None                                                                                    | `200 OK`                                     |
+| `GET /api/v1/health/ready`          | Readiness probe (verifies DB + Redis if configured)                               | None                                                                                    | `200 OK`, `503 Service Unavailable`        |
+| `GET /api/v1/resources`             | Paginated public mental health resources                                          | `category`, `limit`, `offset`, `If-None-Match`                                  | `200 OK`, `304 Not Modified`, `422`      |
+| `GET /api/v1/resources/{id}`        | Single mental health resource by UUID or slug                                     | `If-None-Match`                                                                       | `200 OK`, `304`, `404 Not Found`         |
+| `GET /api/v1/therapists`            | Verified Rwanda mental health professionals                                       | `district`, `language`, `verified_only`, `limit`, `offset`, `If-None-Match` | `200 OK`, `304 Not Modified`, `422`      |
+| `GET /api/v1/therapists/{id}`       | Single verified therapist details                                                 | `If-None-Match`                                                                       | `200 OK`, `304`, `404 Not Found`         |
+| `GET /api/v1/phrases`               | Curated Kinyarwanda emotional phrase library (>=50 items)                         | `category`, `search`, `limit`, `offset`, `If-None-Match`                      | `200 OK`, `304 Not Modified`, `422`      |
+| `GET /api/v1/configuration`         | Public app configuration (emergency hotline `114`, min versions, feature flags) | `If-None-Match`                                                                       | `200 OK`, `304 Not Modified`               |
+| `POST /api/v1/synchronization/push` | Explicit opt-in E2EE journal backup push (idempotent + version-checked)           | Header: `X-Vault-Token`, `Idempotency-Key`                                          | `200 OK`, `401`, `409 Conflict`, `422` |
+| `GET /api/v1/synchronization/pull`  | Explicit opt-in E2EE journal backup pull since version                            | Header: `X-Vault-Token`, `since_version`                                            | `200 OK`, `401 Unauthorized`               |

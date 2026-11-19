@@ -153,13 +153,19 @@ export default function ConversationScreen(): JSX.Element {
             </View>
           }
           ListFooterComponent={
-            state.isAssistantTyping ? (
-              <TypingIndicator label={dict.conversation.typing} />
-            ) : state.conversationMessages.length > 0 ? (
-              <Text style={styles.savedHint}>{dict.conversation.savedToJournal}</Text>
-            ) : (
-              <View />
-            )
+            <View>
+              {state.isAssistantTyping ? (
+                <TypingIndicator label={dict.conversation.typing} />
+              ) : state.conversationMessages.length > 0 ? (
+                <Text style={styles.savedHint}>{dict.conversation.savedToJournal}</Text>
+              ) : null}
+              {state.conversationApiError ? (
+                <Text style={styles.apiErrorHint}>
+                  Offline reply used — AI server unreachable. Check VPS/Colab URL in
+                  mobile/.env
+                </Text>
+              ) : null}
+            </View>
           }
           renderItem={({ item }) =>
             renderConversationItem({
@@ -221,5 +227,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: 'rgba(245, 240, 232, 0.55)',
     marginTop: 4,
+  },
+  apiErrorHint: {
+    ...TYPOGRAPHY_SCALE.caption,
+    textAlign: 'center',
+    color: 'rgba(242, 153, 74, 0.9)',
+    marginTop: 8,
+    paddingHorizontal: SPACING.md,
   },
 });

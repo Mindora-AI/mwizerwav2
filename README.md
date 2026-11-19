@@ -10,6 +10,9 @@
 
 ```text
 mwizerwav1/
+├── docker-compose.yml                         # API + Postgres + Redis + landing
+├── docker-compose.ai.yml                      # Overlay: AfriqueQwen in API
+├── DOCKER.md                                  # Docker runbook
 ├── landing/                                   # Marketing site (Vite + React)
 ├── docs/
 │   ├── 01-architecture-and-adr.md            # System Architecture & ADRs
@@ -45,6 +48,18 @@ mwizerwav1/
     ├── package.json
     └── tsconfig.json
 ```
+
+## Docker
+
+```bash
+cd mwizerwav1
+cp .env.docker.example .env
+docker compose up --build -d
+# API http://localhost:8000  |  Landing http://localhost:8080
+```
+
+With AfriqueQwen: `docker compose -f docker-compose.yml -f docker-compose.ai.yml up --build -d`  
+Full details: [DOCKER.md](DOCKER.md). Mobile stays on Expo and points at the API URL.
 
 ## Quick Verification Commands
 

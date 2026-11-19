@@ -19,6 +19,11 @@ import unittest
 from app.core.config import Settings
 from app.core.logging import redact_sensitive_fields
 from app.main import create_app
+from app.shared.interfaces.ai_engine_conversation import AfriqueQwenConversationResponder
+from app.shared.interfaces.conversation import (
+    PlaceholderConversationResponder,
+    get_conversation_responder,
+)
 from app.shared.interfaces.sentiment import (
     DeterministicMockSentimentAnalyzer,
     SentimentAnalyzer,
@@ -34,6 +39,7 @@ class MwizerwaBackendTestSuite(unittest.TestCase):
             app_env="test",
             rate_limit_per_minute=50,
             max_request_body_bytes=4096,
+            ai_engine_enabled=False,
         )
         self.app = create_app(self.settings)
         self.client = AsgiTestClient(self.app)
@@ -334,6 +340,48 @@ class MwizerwaBackendTestSuite(unittest.TestCase):
         community = self.client.get("/api/v1/community/posts")
         self.assertEqual(community.status_code, 200)
         self.assertGreaterEqual(len(community.json()["data"]["posts"]), 2)
+
+    def test_09_ai_engine_conversation_adapter_and_factory(self) -> None:
+        class FakeManager:
+            def __init__(self) -> None:
+                self.calls: list[str] = []
+
+            def generate_response(self, user_text: str) -> str:
+                self.calls.append(user_text)
+                return "I hear you. Let's take this one step at a time."
+
+        fake_manager = FakeManager()
+        responder = AfriqueQwenConversationResponder(
+            ai_engine_root=self.settings.ai_engine_root,
+            manager_factory=lambda: fake_manager,
+        )
+        reply = asyncio.run(
+            responder.respond(
+                "I feel anxious and overwhelmed right now",
+                "en",
+                "sess-ai-01",
+            )
+        )
+        self.assertFalse(reply.is_placeholder)
+        self.assertEqual(reply.model_version, AfriqueQwenConversationResponder.MODEL_VERSION)
+        self.assertEqual(reply.recommended_exercise, "grounding")
+        self.assertEqual(reply.session_id, "sess-ai-01")
+        self.assertIn("step at a time", reply.reply_text)
+        self.assertEqual(fake_manager.calls, ["I feel anxious and overwhelmed right now"])
+
+        disabled = get_conversation_responder(
+            Settings(ai_engine_enabled=False, app_env="test")
+        )
+        self.assertIsInstance(disabled, PlaceholderConversationResponder)
+
+        unavailable = get_conversation_responder(
+            Settings(
+                ai_engine_enabled=True,
+                ai_engine_root="D:/path/that/does/not/exist/ai_engine",
+                app_env="test",
+            )
+        )
+        self.assertIsInstance(unavailable, PlaceholderConversationResponder)
 
 
 if __name__ == "__main__":

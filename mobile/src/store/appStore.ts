@@ -39,7 +39,6 @@ import {
 import {
   CompanionApiClient,
   FetchHttpTransport,
-  resolveApiBaseUrl,
 } from '../services/api/companionApiClient.ts';
 import { PlaceholderConversationResponder } from '../services/ai/placeholderConversationResponder.ts';
 import {
@@ -90,6 +89,8 @@ export interface AppGlobalState {
   readonly backendConnected: boolean;
   readonly backendSyncStatus: 'idle' | 'syncing' | 'ok' | 'error';
   readonly backendError: string | null;
+  /** Last conversation API failure (network / timeout / Colab). Cleared on next successful send. */
+  readonly conversationApiError: string | null;
 }
 
 type StateListener = (state: AppGlobalState) => void;
@@ -136,6 +137,7 @@ export class MwizerwaAppStore {
     backendConnected: false,
     backendSyncStatus: 'idle',
     backendError: null,
+    conversationApiError: null,
   };
 
   private readonly listeners = new Set<StateListener>();
@@ -162,9 +164,7 @@ export class MwizerwaAppStore {
     this.speechToText = new PlaceholderSpeechToText();
     this.textToSpeech = new PlaceholderTextToSpeech();
     this.companionApi = new CompanionApiClient({
-      baseUrl: resolveApiBaseUrl(),
       transport: new FetchHttpTransport(),
-      timeoutMs: 3500,
     });
     this.companionApi.setVaultToken(this.state.vaultToken);
   }
@@ -539,10 +539,11 @@ export class MwizerwaAppStore {
       isPlaceholderReply: false,
     };
 
-    this.state = {
+      this.state = {
       ...this.state,
       conversationMessages: [...this.state.conversationMessages, userMessage],
       isAssistantTyping: true,
+      conversationApiError: null,
     };
     this.emit();
 
@@ -555,8 +556,10 @@ export class MwizerwaAppStore {
       let recommendedExercise: WellnessExerciseId | null = null;
       let sentimentPlaceholder: SentimentLabel = 'neutral';
       let isPlaceholder = true;
+      let conversationApiError: string | null = null;
 
       try {
+        // MODEL ENDPOINT: uses AI_BASE_URL (Colab ngrok or VPS)
         const apiReply = await this.companionApi.sendConversationMessage({
           message: content,
           language: this.state.language,
@@ -566,7 +569,18 @@ export class MwizerwaAppStore {
         recommendedExercise = apiReply.recommended_exercise;
         sentimentPlaceholder = apiReply.sentiment_placeholder;
         isPlaceholder = apiReply.is_placeholder;
-      } catch {
+      } catch (error) {
+        // Network/timeout → local placeholder so the UI never dead-ends.
+        const message = error instanceof Error ? error.message : String(error);
+        conversationApiError = message;
+        console.warn(
+          '[Mwizerwa] Conversation AI unreachable; using local placeholder.',
+          {
+            apiBaseUrl: this.companionApi.getBaseUrl(),
+            aiBaseUrl: this.companionApi.getAiBaseUrl(),
+            error: message,
+          },
+        );
         const localReply = await this.conversationResponder.respond({
           message: content,
           language: this.state.language,
@@ -596,6 +610,7 @@ export class MwizerwaAppStore {
         ...this.state,
         conversationMessages: nextMessages,
         isAssistantTyping: false,
+        conversationApiError,
       };
       this.emit();
 
@@ -613,8 +628,13 @@ export class MwizerwaAppStore {
       }
 
       return assistantMessage;
-    } catch {
-      this.state = { ...this.state, isAssistantTyping: false };
+    } catch (error) {
+      this.state = {
+        ...this.state,
+        isAssistantTyping: false,
+        conversationApiError:
+          error instanceof Error ? error.message : 'CONVERSATION_SEND_FAILED',
+      };
       this.emit();
       return null;
     }

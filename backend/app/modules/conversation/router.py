@@ -1,16 +1,18 @@
-"""Conversation module: placeholder check-in replies (/api/v1/conversation)."""
+"""Conversation module: check-in replies via replaceable AI responder (/api/v1/conversation)."""
 
 from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 from pydantic import BaseModel, Field
 
-from app.shared.interfaces.conversation import PlaceholderConversationResponder
+from app.shared.interfaces.conversation import (
+    ConversationResponder,
+    PlaceholderConversationResponder,
+)
 
 router = APIRouter(prefix="/conversation", tags=["Conversation"])
-responder = PlaceholderConversationResponder()
 
 SupportedLang = Literal["rw", "en", "fr"]
 
@@ -21,12 +23,24 @@ class ConversationMessageRequest(BaseModel):
     session_id: str = Field(default="local-session", max_length=80)
 
 
+def _responder_from_request(request: Request) -> ConversationResponder:
+    responder = getattr(request.app.state, "conversation_responder", None)
+    if responder is not None:
+        return responder
+    return PlaceholderConversationResponder()
+
+
 @router.post("/messages", status_code=status.HTTP_200_OK)
-async def send_conversation_message(payload: ConversationMessageRequest) -> dict[str, object]:
+async def send_conversation_message(
+    payload: ConversationMessageRequest,
+    request: Request,
+) -> dict[str, object]:
     """
-    Placeholder AI reply. Replace `PlaceholderConversationResponder` with the
-    production model. Private journal text is not persisted by this endpoint.
+    Supportive companion reply. Uses ai_engine AfriqueQwen when AI_ENGINE_ENABLED
+    is true; otherwise the placeholder responder. Private journal text is not
+    persisted by this endpoint.
     """
+    responder = _responder_from_request(request)
     reply = await responder.respond(payload.message, payload.language, payload.session_id)
     return {
         "data": {

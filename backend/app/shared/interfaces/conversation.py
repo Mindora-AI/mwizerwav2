@@ -8,7 +8,10 @@ PlaceholderConversationResponder for the real AI model without changing routers.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol, runtime_checkable
 
+from app.core.config import Settings, get_settings
+from app.core.logging import logger
 from app.shared.interfaces.sentiment import DeterministicMockSentimentAnalyzer
 
 EXERCISE_KEYWORDS: dict[str, tuple[str, ...]] = {
@@ -144,6 +147,12 @@ class ConversationReply:
     session_id: str
 
 
+@runtime_checkable
+class ConversationResponder(Protocol):
+    async def respond(self, message: str, language: str, session_id: str) -> ConversationReply:
+        ...
+
+
 class PlaceholderConversationResponder:
     MODEL_VERSION = "placeholder-supportive-v1"
 
@@ -162,3 +171,36 @@ class PlaceholderConversationResponder:
             model_version=self.MODEL_VERSION,
             session_id=session_id or "local-session",
         )
+
+
+def get_conversation_responder(settings: Settings | None = None) -> ConversationResponder:
+    """
+    Resolve the conversation responder.
+
+    Default is the lightweight placeholder. When AI_ENGINE_ENABLED=true, wrap
+    ai_engine ConversationManager; fall back to placeholder if unavailable.
+    """
+    cfg = settings or get_settings()
+    if not cfg.ai_engine_enabled:
+        return PlaceholderConversationResponder()
+
+    try:
+        from app.shared.interfaces.ai_engine_conversation import AfriqueQwenConversationResponder
+
+        responder = AfriqueQwenConversationResponder(ai_engine_root=cfg.ai_engine_root)
+        logger.info(
+            "Conversation responder using ai_engine AfriqueQwen",
+            extra={"structured_data": {"ai_engine_root": cfg.ai_engine_root}},
+        )
+        return responder
+    except Exception as exc:
+        logger.warning(
+            "ai_engine unavailable; using placeholder conversation responder",
+            extra={
+                "structured_data": {
+                    "ai_engine_root": cfg.ai_engine_root,
+                    "error_type": type(exc).__name__,
+                }
+            },
+        )
+        return PlaceholderConversationResponder()

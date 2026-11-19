@@ -1,0 +1,86 @@
+# Mwizerwa stack — API + Postgres + Redis + landing
+#
+#   cp .env.docker.example .env
+#   docker compose up --build -d
+#
+# With AfriqueQwen (needs ../ai_engine models on host):
+#   docker compose -f docker-compose.yml -f docker-compose.ai.yml up --build -d
+
+name: mwizerwa
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mwizerwa_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_production}
+      POSTGRES_DB: ${POSTGRES_DB:-mwizerwa}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mwizerwa_app} -d ${POSTGRES_DB:-mwizerwa}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--maxmemory",
+        "128mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+      ]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        ENABLE_AI: ${ENABLE_AI:-0}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      APP_NAME: ${APP_NAME:-Mwizerwa AI API}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-mwizerwa_app}:${POSTGRES_PASSWORD:-change_me_in_production}@db:5432/${POSTGRES_DB:-mwizerwa}
+      REDIS_URL: redis://redis:6379/0
+      ADMIN_API_KEY_HASH: ${ADMIN_API_KEY_HASH:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://mwizerwa.rw,http://localhost:8081,http://127.0.0.1:8081,http://localhost:5173,http://localhost:8080}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+      AI_ENGINE_ENABLED: ${AI_ENGINE_ENABLED:-false}
+      AI_ENGINE_ROOT: ${AI_ENGINE_ROOT:-/ai_engine}
+    ports:
+      - "${API_PORT:-8000}:8000"
+
+  landing:
+    build:
+      context: ./landing
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${LANDING_PORT:-8080}:80"
+
+volumes:
+  pg_data:

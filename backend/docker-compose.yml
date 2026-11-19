@@ -32,6 +32,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        ENABLE_AI: ${ENABLE_AI:-0}
     restart: unless-stopped
     depends_on:
       db:
@@ -43,8 +45,10 @@ services:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-mwizerwa_app}:${POSTGRES_PASSWORD:-change_me_in_production}@db:5432/${POSTGRES_DB:-mwizerwa}
       REDIS_URL: redis://redis:6379/0
       ADMIN_API_KEY_HASH: ${ADMIN_API_KEY_HASH:-}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://mwizerwa.rw}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://mwizerwa.rw,http://localhost:8081,http://127.0.0.1:8081}
       RATE_LIMIT_PER_MINUTE: "120"
+      AI_ENGINE_ENABLED: ${AI_ENGINE_ENABLED:-false}
+      AI_ENGINE_ROOT: ${AI_ENGINE_ROOT:-/ai_engine}
     ports:
       - "8000:8000"
 

@@ -8,6 +8,21 @@ Offline-first, privacy-focused mental wellness companion designed for Rwanda.
 - **Multilingual**: Kinyarwanda (`rw`), English (`en`), and French (`fr`).
 - **Design System**: Built with Clash Display and the 6 brand colors (`#0A2239`, `#E6DDD2`, `#6BAF7B`, `#F2994A`, `#94A3B8`, `#F8F7F4`).
 
+## Network / VPS / Colab
+
+See:
+
+- [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) — end-to-end APK + VPS + Colab
+- [BUILD_APK.md](BUILD_APK.md) — debug/release APK commands
+- [COLAB_MODELS.md](COLAB_MODELS.md) — expose Colab models via ngrok
+- [.env.example](.env.example) — `EXPO_PUBLIC_API_MODE`, `API_BASE_URL`, `AI_BASE_URL`
+
+```bash
+cd mwizerwav1/mobile
+cp .env.example .env   # then edit URLs
+npx expo start -c
+```
+
 ## Verification & Testing
 ```bash
 # Strict TypeScript compilation check

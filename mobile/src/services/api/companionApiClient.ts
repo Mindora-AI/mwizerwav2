@@ -1,14 +1,21 @@
 /**
- * Typed companion API client for FastAPI backend.
+ * Typed companion API client for FastAPI backend (+ optional Colab AI host).
  *
- * Offline-first: methods time out quickly; callers fall back to on-device logic.
+ * Offline-first: non-AI calls time out quickly; callers fall back to on-device logic.
  * Journal plaintext is never required for sync endpoints.
- * Structured for future AI adapters without refactoring call sites.
+ *
+ * MODEL ENDPOINTS (change host via EXPO_PUBLIC_AI_BASE_URL without touching UI):
+ *   POST {aiBaseUrl}/api/v1/conversation/messages   ← AfriqueQwen / Colab / VPS LLM
  */
 
 import type { WellnessExerciseId } from '../../features/conversation/conversationTypes.ts';
 import type { CommunityPost } from '../../features/community/communityFeedService.ts';
 import type { SupportedLanguage } from '../../localization/types.ts';
+import {
+  getAiBaseUrl,
+  getApiBaseUrl,
+  resolveNetworkConfig,
+} from '../../config/env.ts';
 import type { SentimentLabel } from '../ai/sentimentAnalyzer.ts';
 import type { AppThemeMode } from '../../shared/theme/appTheme.ts';
 import type { IHttpTransport } from './publicContentSyncService.ts';
@@ -115,22 +122,41 @@ export class FetchHttpTransport implements IHttpTransport {
 
 export class CompanionApiClient {
   private baseUrl: string;
+  private aiBaseUrl: string;
   private transport: IHttpTransport | null;
   private readonly timeoutMs: number;
+  private readonly aiTimeoutMs: number;
   private vaultToken: string | null = null;
 
-  constructor(params: {
-    readonly baseUrl: string;
+  constructor(params?: {
+    readonly baseUrl?: string;
+    readonly aiBaseUrl?: string;
     readonly transport?: IHttpTransport | null;
     readonly timeoutMs?: number;
+    readonly aiTimeoutMs?: number;
   }) {
-    this.baseUrl = params.baseUrl.replace(/\/+$/, '');
-    this.transport = params.transport ?? null;
-    this.timeoutMs = params.timeoutMs ?? 3500;
+    const network = resolveNetworkConfig();
+    this.baseUrl = (params?.baseUrl ?? network.apiBaseUrl).replace(/\/+$/, '');
+    this.aiBaseUrl = (params?.aiBaseUrl ?? network.aiBaseUrl).replace(/\/+$/, '');
+    this.transport = params?.transport ?? null;
+    this.timeoutMs = params?.timeoutMs ?? network.defaultTimeoutMs;
+    this.aiTimeoutMs = params?.aiTimeoutMs ?? network.aiTimeoutMs;
   }
 
   public setBaseUrl(url: string): void {
     this.baseUrl = url.replace(/\/+$/, '');
+  }
+
+  public setAiBaseUrl(url: string): void {
+    this.aiBaseUrl = url.replace(/\/+$/, '');
+  }
+
+  public getBaseUrl(): string {
+    return this.baseUrl;
+  }
+
+  public getAiBaseUrl(): string {
+    return this.aiBaseUrl;
   }
 
   public setTransport(transport: IHttpTransport | null): void {
@@ -145,6 +171,13 @@ export class CompanionApiClient {
     return this.vaultToken;
   }
 
+  /** Reload hosts from env/config (e.g. after editing .env in dev). */
+  public refreshFromEnv(): void {
+    const network = resolveNetworkConfig();
+    this.baseUrl = network.apiBaseUrl;
+    this.aiBaseUrl = network.aiBaseUrl;
+  }
+
   public async healthCheck(): Promise<boolean> {
     try {
       if (!this.transport) {
@@ -155,6 +188,24 @@ export class CompanionApiClient {
         url: `${this.baseUrl}/api/v1/health/live`,
         headers: { Accept: 'application/json' },
         timeoutMs: this.timeoutMs,
+      });
+      return response.status >= 200 && response.status < 300;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Optional: ping the AI host (Colab/ngrok) separately from the VPS. */
+  public async aiHealthCheck(): Promise<boolean> {
+    try {
+      if (!this.transport) {
+        return false;
+      }
+      const response = await this.transport.request({
+        method: 'GET',
+        url: `${this.aiBaseUrl}/api/v1/health/live`,
+        headers: { Accept: 'application/json' },
+        timeoutMs: Math.min(this.aiTimeoutMs, 15_000),
       });
       return response.status >= 200 && response.status < 300;
     } catch {
@@ -206,16 +257,26 @@ export class CompanionApiClient {
     return data.profile;
   }
 
+  /**
+   * MODEL ENDPOINT — conversation / check-in reply.
+   * Hits AI_BASE_URL so Colab ngrok can serve the LLM while the VPS serves the rest.
+   */
   public async sendConversationMessage(input: {
     readonly message: string;
     readonly language: SupportedLanguage;
     readonly sessionId: string;
   }): Promise<ConversationApiReply> {
-    const payload = await this.postJson('/api/v1/conversation/messages', {
-      message: input.message,
-      language: input.language,
-      session_id: input.sessionId,
-    });
+    const payload = await this.request(
+      'POST',
+      '/api/v1/conversation/messages',
+      {
+        message: input.message,
+        language: input.language,
+        session_id: input.sessionId,
+      },
+      this.aiTimeoutMs,
+      this.aiBaseUrl,
+    );
     return payload.data as ConversationApiReply;
   }
 
@@ -284,10 +345,13 @@ export class CompanionApiClient {
     method: 'GET' | 'POST',
     path: string,
     body?: Record<string, unknown>,
+    timeoutMs?: number,
+    hostOverride?: string,
   ): Promise<{ data: unknown }> {
     if (!this.transport) {
       throw new Error('COMPANION_API_OFFLINE');
     }
+    const host = (hostOverride ?? this.baseUrl).replace(/\/+$/, '');
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'Content-Type': 'application/json',
@@ -297,26 +361,25 @@ export class CompanionApiClient {
     }
     const response = await this.transport.request({
       method,
-      url: `${this.baseUrl}${path}`,
+      url: `${host}${path}`,
       headers,
       body: body ? JSON.stringify(body) : undefined,
-      timeoutMs: this.timeoutMs,
+      timeoutMs: timeoutMs ?? this.timeoutMs,
     });
     if (response.status < 200 || response.status >= 300) {
       throw new Error(`COMPANION_API_${response.status}`);
     }
-    return JSON.parse(response.bodyText) as { data: unknown };
+    try {
+      return JSON.parse(response.bodyText) as { data: unknown };
+    } catch {
+      throw new Error('COMPANION_API_INVALID_JSON');
+    }
   }
 }
 
-/** Default local FastAPI base for Expo Go / emulator. Override with EXPO_PUBLIC_API_BASE_URL. */
+/** @deprecated Use getApiBaseUrl from config/env.ts */
 export function resolveApiBaseUrl(): string {
-  const fromEnv =
-    typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_BASE_URL
-      ? process.env.EXPO_PUBLIC_API_BASE_URL
-      : null;
-  return (fromEnv && fromEnv.trim().length > 0 ? fromEnv : 'http://127.0.0.1:8000').replace(
-    /\/+$/,
-    '',
-  );
+  return getApiBaseUrl();
 }
+
+export { getAiBaseUrl, getApiBaseUrl };

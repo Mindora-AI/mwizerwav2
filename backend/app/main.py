@@ -49,6 +49,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = cfg
     application.state.rate_limiter = rate_limiter
 
+    from app.shared.interfaces.conversation import get_conversation_responder
+
+    application.state.conversation_responder = get_conversation_responder(cfg)
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.allowed_origins,

@@ -41,9 +41,14 @@ def _parse_bool(raw: str | None, default: bool = False) -> bool:
 
 
 def _default_ai_engine_root() -> str:
-    # backend/app/core/config.py -> workspace root / ai_engine
-    workspace_root = Path(__file__).resolve().parents[4]
-    return str(workspace_root / "ai_engine")
+    # backend/app/core/config.py -> workspace root / ai_engine (local monorepo).
+    # In Docker the tree is shorter (/app/...), so fall back safely.
+    path = Path(__file__).resolve()
+    try:
+        workspace_root = path.parents[4]
+        return str(workspace_root / "ai_engine")
+    except IndexError:
+        return "/ai_engine"
 
 
 @dataclass(frozen=True)
@@ -83,7 +88,9 @@ class Settings:
         default_factory=lambda: _parse_bool(os.getenv("AI_ENGINE_ENABLED"), default=False)
     )
     ai_engine_root: str = field(
-        default_factory=lambda: os.getenv("AI_ENGINE_ROOT", _default_ai_engine_root())
+        # Use `or` so _default_ai_engine_root() is not evaluated when env is set
+        # (unlike getenv's default arg, which is always evaluated).
+        default_factory=lambda: os.getenv("AI_ENGINE_ROOT") or _default_ai_engine_root()
     )
 
 
